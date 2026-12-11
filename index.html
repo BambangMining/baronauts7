@@ -38,6 +38,11 @@
     <!-- Face Detection, 68-Landmark Full-Face Verification & 128-d Face Recognition Engine -->
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
 
+    <!-- In-App Document Renderers (PDF.js, Word Mammoth.js, Excel SheetJS) — Zero Google Drive Redirect -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
     <style>
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -48,6 +53,16 @@
             background-color: #f0fdfa !important;
             transform: scale(1.005);
         }
+        .docx-viewer-content h1, .docx-viewer-content h2, .docx-viewer-content h3 { font-weight: 700; color: #0f172a; margin: 0.75rem 0 0.4rem; }
+        .docx-viewer-content h1 { font-size: 1.25rem; }
+        .docx-viewer-content h2 { font-size: 1.05rem; }
+        .docx-viewer-content p { margin-bottom: 0.6rem; line-height: 1.65; }
+        .docx-viewer-content ul, .docx-viewer-content ol { margin: 0.5rem 0 0.75rem 1.25rem; list-style-position: outside; }
+        .docx-viewer-content ul { list-style-type: disc; }
+        .docx-viewer-content ol { list-style-type: decimal; }
+        .docx-viewer-content table, .xlsx-viewer-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; background: #fff; }
+        .docx-viewer-content td, .docx-viewer-content th, .xlsx-viewer-table td, .xlsx-viewer-table th { border: 1px solid #cbd5e1; padding: 0.4rem 0.6rem; text-align: left; }
+        .xlsx-viewer-table tr:first-child td, .xlsx-viewer-table th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-teal-200 selection:text-navy-900 overflow-x-hidden">
@@ -465,65 +480,145 @@
                                     Upload Cepat ke Google Drive (Drag & Drop / Pilih Banyak File)
                                 </span>
                                 <div class="flex items-center gap-2">
-                                    <label for="quick-upload-category" class="text-[11px] font-semibold text-slate-500">Kategori:</label>
+                                    <label for="quick-upload-category" class="text-[11px] font-semibold text-slate-500">Folder Tujuan:</label>
                                     <select id="quick-upload-category" class="px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-700 outline-none focus:border-teal-500">
-                                        <option value="Pedoman Klinis">Pedoman Klinis</option>
-                                        <option value="Jurnal & EBP">Jurnal & EBP</option>
-                                        <option value="Catatan Stase">Catatan Stase</option>
-                                        <option value="Tugas & Laporan">Tugas & Laporan</option>
-                                        <option value="Lainnya">Lainnya</option>
+                                        <option value="Textbook">Textbook</option>
+                                        <option value="Daily Record">Daily Record</option>
+                                        <option value="Medical Report">Medical Report</option>
+                                        <option value="Morning Report">Morning Report</option>
+                                        <option value="Medical Certificate">Medical Certificate</option>
+                                        <option value="Fit To Dive">Fit To Dive</option>
+                                        <option value="Lain-lain">Lain-lain</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div id="gdrive-dropzone"
-                                onclick="document.getElementById('gdrive-quick-file-input').click()"
                                 ondragover="handleQuickDragOver(event)"
                                 ondragleave="handleQuickDragLeave(event)"
                                 ondrop="handleQuickDrop(event)"
-                                class="cursor-pointer border-2 border-dashed border-teal-300 bg-teal-50/40 hover:bg-teal-50/80 rounded-2xl p-5 text-center transition-all">
+                                onclick="document.getElementById('gdrive-quick-file-input').click()"
+                                class="border-2 border-dashed border-slate-300 hover:border-teal-500 bg-slate-50/80 hover:bg-teal-50/40 rounded-2xl p-5 text-center cursor-pointer transition-all">
                                 <input type="file" id="gdrive-quick-file-input" multiple onchange="handleQuickFileSelect(event)" class="hidden">
-                                <div class="w-10 h-10 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center mx-auto mb-2">
-                                    <i data-lucide="cloud-upload" class="w-5 h-5"></i>
-                                </div>
-                                <p class="text-xs sm:text-sm font-bold text-navy-900">Tarik & Lepas file di sini, atau <span class="text-teal-700 underline">Klik untuk Memilih File</span></p>
-                                <p class="text-[11px] text-slate-500 mt-1">Mendukung PDF, DOCX, XLSX, PPTX, Gambar, ZIP — hingga <strong>25 MB/file</strong>. Untuk file &gt;25 MB, masukkan lewat tombol "Buka Folder Drive" lalu klik Sinkronkan.</p>
+                                <i data-lucide="cloud-upload" class="w-7 h-7 text-teal-600 mx-auto mb-1.5"></i>
+                                <p class="text-xs font-bold text-navy-900">Tarik & lepas file di sini, atau klik untuk memilih banyak file</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Mendukung PDF, Word, Excel, PPT, Gambar, ZIP (maks 25 MB/file • Mode Privat)</p>
                             </div>
 
-                            <!-- Live Upload Queue Progress -->
+                            <!-- Live Upload Progress Queue -->
                             <div id="gdrive-upload-queue" class="hidden space-y-2"></div>
                         </div>
                     </div>
 
-                    <!-- Search, Filter & Admin Add Bar -->
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div class="flex flex-1 flex-col sm:flex-row gap-2.5">
-                            <div class="relative flex-1">
-                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                                <input type="text" id="lib-search" oninput="renderLibrary()" placeholder="Cari judul dokumen, nama file, tag, atau catatan..."
-                                    class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none">
+                    <!-- Search, Category Filter, Sort, Folder/List Switch & Admin Add Bar -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="flex flex-1 flex-col sm:flex-row gap-2.5">
+                                <div class="relative flex-1">
+                                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <input type="text" id="lib-search" oninput="renderLibrary()" placeholder="Cari judul dokumen, nama file, tag, atau catatan..."
+                                        class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none">
+                                </div>
+                                <select id="lib-filter-cat" onchange="handleLibraryCategoryChange()" class="px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-700 outline-none focus:border-teal-500">
+                                    <option value="all">Semua File</option>
+                                    <option value="Textbook">Textbook</option>
+                                    <option value="Daily Record">Daily Record</option>
+                                    <option value="Medical Report">Medical Report</option>
+                                    <option value="Morning Report">Morning Report</option>
+                                    <option value="Medical Certificate">Medical Certificate</option>
+                                    <option value="Fit To Dive">Fit To Dive</option>
+                                    <option value="Lain-lain">Lain-lain</option>
+                                </select>
+                                <div class="relative">
+                                    <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                    <select id="lib-sort" onchange="renderLibrary()" title="Urutkan dokumen atau folder"
+                                        class="w-full sm:w-auto pl-8 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50 font-medium text-slate-700 outline-none focus:border-teal-500">
+                                        <option value="newest">Tanggal Terbaru</option>
+                                        <option value="az">Urutkan A – Z</option>
+                                        <option value="za">Urutkan Z – A</option>
+                                    </select>
+                                </div>
                             </div>
-                            <select id="lib-filter-cat" onchange="renderLibrary()" class="px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50 font-medium text-slate-700 outline-none focus:border-teal-500">
-                                <option value="all">Semua Sumber & Kategori</option>
-                                <option value="gdrive">☁️ File Google Drive</option>
-                                <option value="favorite">★ Favorit</option>
-                                <option value="Pedoman Klinis">Pedoman Klinis</option>
-                                <option value="Jurnal & EBP">Jurnal & EBP</option>
-                                <option value="Catatan Stase">Catatan Stase</option>
-                                <option value="Tugas & Laporan">Tugas & Laporan</option>
-                                <option value="Lainnya">Lainnya</option>
-                            </select>
+
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <!-- Folder / List View Toggle (aktif saat Semua File) -->
+                                <div id="lib-view-toggle-group" class="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200">
+                                    <button type="button" id="btn-view-folders" onclick="setLibraryViewMode('folders')"
+                                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-white text-navy-900 shadow-xs">
+                                        <i data-lucide="folder-kanban" class="w-3.5 h-3.5 text-teal-600"></i>
+                                        <span>Folder</span>
+                                    </button>
+                                    <button type="button" id="btn-view-files" onclick="setLibraryViewMode('files')"
+                                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-500 hover:text-navy-900">
+                                        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                                        <span>Daftar</span>
+                                    </button>
+                                </div>
+
+                                <button type="button" id="btn-lib-fav-only" onclick="toggleLibraryFavFilter()" title="Filter hanya favorit"
+                                    class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 flex items-center gap-1.5 transition">
+                                    <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                                    <span class="hidden sm:inline">Favorit</span>
+                                </button>
+
+                                <span id="lib-readonly-pill" class="hidden px-3 py-2 bg-slate-100 text-slate-500 text-[11px] font-semibold rounded-xl border border-slate-200 items-center gap-1.5">
+                                    <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    <span class="hidden xl:inline">Mode Baca & Unduh • Upload khusus Admin</span>
+                                    <span class="xl:hidden">Khusus Admin</span>
+                                </span>
+                                <button id="btn-lib-add" onclick="openLibraryFormModal()" class="hidden px-4 py-2.5 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl items-center justify-center gap-2 shadow-sm transition shrink-0">
+                                    <i data-lucide="file-plus" class="w-4 h-4 text-teal-400"></i>
+                                    <span>Tambah File / Catatan</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span id="lib-readonly-pill" class="hidden px-3 py-2.5 bg-slate-100 text-slate-500 text-[11px] font-semibold rounded-xl border border-slate-200 items-center gap-1.5">
-                                <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
-                                <span>Mode Unduh • Upload khusus Admin</span>
-                            </span>
-                            <button id="btn-lib-add" onclick="openLibraryFormModal()" class="hidden px-4 py-2.5 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl items-center justify-center gap-2 shadow-sm transition shrink-0">
-                                <i data-lucide="file-plus" class="w-4 h-4 text-teal-400"></i>
-                                <span>Tambah File / Catatan</span>
-                            </button>
+
+                        <!-- Folder Breadcrumb Bar (tampil saat membuka salah satu folder) -->
+                        <div id="lib-folder-breadcrumb" class="hidden pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-xs">
+                                <button type="button" onclick="backToAllFolders()"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 font-semibold transition">
+                                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                                    <span>Semua Folder</span>
+                                </button>
+                                <span class="text-slate-300">/</span>
+                                <span id="lib-breadcrumb-folder-name" class="inline-flex items-center gap-1.5 font-bold text-navy-900">
+                                    <i data-lucide="folder-open" class="w-4 h-4 text-teal-600"></i>
+                                    <span>Folder</span>
+                                </span>
+                            </div>
+                            <span id="lib-breadcrumb-count" class="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">0 File</span>
                         </div>
+                    </div>
+
+                    <!-- INLINE IN-APP DOCUMENT READER (Langsung Tampil di Halaman, Tanpa Pindah ke Google Drive) -->
+                    <div id="inline-doc-viewer" class="hidden bg-white rounded-3xl border-2 border-teal-500/40 shadow-lg overflow-hidden">
+                        <div class="px-4 sm:px-5 py-3.5 bg-navy-950 text-white flex flex-wrap items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span id="inline-viewer-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">Pratinjau Langsung</span>
+                                    <span class="text-[10px] font-semibold text-emerald-300 flex items-center gap-1">
+                                        <i data-lucide="shield-check" class="w-3 h-3"></i>
+                                        <span>Mode Privat • Tidak Membuka Google Drive</span>
+                                    </span>
+                                </div>
+                                <h3 id="inline-viewer-title" class="font-bold text-sm sm:text-base text-white truncate mt-1">Dokumen</h3>
+                                <p id="inline-viewer-meta" class="text-[11px] font-mono text-slate-300 truncate">-</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" id="inline-viewer-download-btn" onclick="downloadActiveInlineDoc()"
+                                    class="hidden px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold rounded-xl items-center gap-1.5 transition shadow-sm">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                    <span>Unduh Langsung</span>
+                                </button>
+                                <button type="button" onclick="closeInlineDocumentViewer()"
+                                    class="px-3 py-2 bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                    <span class="hidden sm:inline">Tutup</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="inline-viewer-body" class="p-4 sm:p-5 bg-slate-50 max-h-[78vh] overflow-y-auto"></div>
                     </div>
 
                     <!-- Library Items Grid -->
@@ -756,13 +851,15 @@
                             class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-teal-500 outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori / Folder</label>
                         <select id="lib-category" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-slate-50 outline-none focus:border-teal-500">
-                            <option value="Pedoman Klinis">Pedoman Klinis</option>
-                            <option value="Jurnal & EBP">Jurnal & EBP</option>
-                            <option value="Catatan Stase">Catatan Stase</option>
-                            <option value="Tugas & Laporan">Tugas & Laporan</option>
-                            <option value="Lainnya">Lainnya</option>
+                            <option value="Textbook">Textbook</option>
+                            <option value="Daily Record">Daily Record</option>
+                            <option value="Medical Report">Medical Report</option>
+                            <option value="Morning Report">Morning Report</option>
+                            <option value="Medical Certificate">Medical Certificate</option>
+                            <option value="Fit To Dive">Fit To Dive</option>
+                            <option value="Lain-lain">Lain-lain</option>
                         </select>
                     </div>
                 </div>
@@ -1026,11 +1123,27 @@
         })();
 
         // ==================== GOOGLE APPS SCRIPT TEMPLATE (ONE-CLICK COPY) ====================
-        const APPS_SCRIPT_CODE = `const FOLDER_NAME = "Baronauts7_Pustaka_Digital";
+        const APPS_SCRIPT_CODE = `// Baronauts7 Pustaka Digital — Backend v2 (Mode Privat & Tampil Langsung di Halaman)
+// Semua file tetap PRIVAT di Google Drive & hanya disajikan lewat proxy folder khusus ini.
+const FOLDER_NAME = "Baronauts7_Pustaka_Digital";
+// Opsional: isi TARGET_FOLDER_ID jika ingin memakai folder ID tertentu (kosongkan untuk folder otomatis)
+const TARGET_FOLDER_ID = "";
+const MAX_INLINE_BYTES = 25 * 1024 * 1024; // 25 MB
 
 function getOrCreateFolder_() {
+  if (TARGET_FOLDER_ID && TARGET_FOLDER_ID.trim() !== "") {
+    return DriveApp.getFolderById(TARGET_FOLDER_ID.trim());
+  }
   const folders = DriveApp.getFoldersByName(FOLDER_NAME);
   return folders.hasNext() ? folders.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function isFileInFolder_(file, targetFolderId) {
+  const parents = file.getParents();
+  while (parents.hasNext()) {
+    if (parents.next().getId() === targetFolderId) return true;
+  }
+  return false;
 }
 
 function formatBytes_(bytes) {
@@ -1050,17 +1163,15 @@ function parseMeta_(file) {
     id: "gdrive-" + file.getId(),
     driveId: file.getId(),
     title: meta.title || file.getName(),
-    category: meta.category || "Lainnya",
-    tags: meta.tags || "Google Drive",
+    category: meta.category || "Lain-lain",
+    tags: meta.tags || "Pustaka Cloud",
     favorite: Boolean(meta.favorite),
     uploadedBy: meta.uploadedBy || "",
     type: "gdrive",
     fileName: file.getName(),
     mimeType: file.getMimeType(),
     fileSize: formatBytes_(file.getSize()),
-    previewUrl: "https://drive.google.com/file/d/" + file.getId() + "/preview",
-    downloadUrl: "https://drive.google.com/uc?export=download&id=" + file.getId(),
-    viewUrl: file.getUrl(),
+    sizeBytes: file.getSize(),
     createdMs: created.getTime(),
     createdAt: Utilities.formatDate(created, "Asia/Makassar", "dd MMM yyyy, HH:mm")
   };
@@ -1074,9 +1185,11 @@ function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "list";
     const folder = getOrCreateFolder_();
+
     if (action === "ping") {
-      return jsonResponse_({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl() });
+      return jsonResponse_({ ok: true, version: 2, folderName: folder.getName(), folderUrl: folder.getUrl() });
     }
+
     if (action === "list") {
       const filesIter = folder.getFiles();
       const items = [];
@@ -1085,118 +1198,30 @@ function doGet(e) {
         if (!f.isTrashed()) items.push(parseMeta_(f));
       }
       items.sort(function(a, b) { return (b.createdMs || 0) - (a.createdMs || 0); });
-      return jsonResponse_({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), items: items });
-    }
-    return jsonResponse_({ ok: false, error: "Action tidak dikenal: " + action });
-  } catch (err) {
-    return jsonResponse_({ ok: false, error: err.message || String(err) });
-  }
-}
-
-function doPost(e) {
-  try {
-    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
-    const data = JSON.parse(raw);
-    const action = data.action || "upload";
-    const folder = getOrCreateFolder_();
-
-    if (action === "upload") {
-      if (!data.base64Data || !data.fileName) return jsonResponse_({ ok: false, error: "Data file tidak lengkap." });
-      const bytes = Utilities.base64Decode(data.base64Data);
-      const blob = Utilities.newBlob(bytes, data.mimeType || "application/octet-stream", data.fileName);
-      const file = folder.createFile(blob);
-      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (se) {}
-      file.setDescription(JSON.stringify({
-        title: data.title || data.fileName,
-        category: data.category || "Lainnya",
-        tags: data.tags || "",
-        favorite: false,
-        uploadedBy: data.uploadedBy || ""
-      }));
-      return jsonResponse_({ ok: true, folderUrl: folder.getUrl(), item: parseMeta_(file) });
+      return jsonResponse_({ ok: true, version: 2, folderName: folder.getName(), folderUrl: folder.getUrl(), items: items });
     }
 
-    if (action === "toggleFavorite") {
-      const file = DriveApp.getFileById(data.driveId);
-      const cur = parseMeta_(file);
-      file.setDescription(JSON.stringify({
-        title: cur.title, category: cur.category, tags: cur.tags,
-        favorite: Boolean(data.favorite), uploadedBy: cur.uploadedBy
-      }));
-      return jsonResponse_({ ok: true, item: parseMeta_(file) });
-    }
+    if (action === "getFile") {
+      const fileId = (e && e.parameter && e.parameter.id) ? String(e.parameter.id).trim() : "";
+      if (!fileId) return jsonResponse_({ ok: false, error: "ID file tidak valid." });
 
-    if (action === "delete") {
-      DriveApp.getFileById(data.driveId).setTrashed(true);
-      return jsonResponse_({ ok: true });
-    }
+      const file = DriveApp.getFileById(fileId);
+      if (file.isTrashed() || !isFileInFolder_(file, folder.getId())) {
+        return jsonResponse_({ ok: false, error: "Akses ditolak: File tidak berada di dalam folder Pustaka Digital." });
+      }
 
-    return jsonResponse_({ ok: false, error: "Action tidak dikenal." });
-  } catch (err) {
-    return jsonResponse_({ ok: false, error: err.message || String(err) });
-  }
-}`;
+      const origMime = file.getMimeType() || "application/octet-stream";
+      let blob;
+      let outName = file.getName();
+      let outMime = origMime;
 
-        // ==================== DEFAULT STARTER DATA ====================
-        const DEFAULT_GENERATORS = [
-            {
-                id: 'gen-soap-klinis',
-                title: 'Generator SOAP Note Klinis',
-                category: 'Klinis / Stase',
-                desc: 'Menyusun dokumentasi rekam medis terstruktur (Subjective, Objective, Assessment, Plan) siap salin.',
-                type: 'template',
-                content: `========================================
-CATATAN PERKEMBANGAN PASIEN (SOAP)
-========================================
-Identitas Pasien : {{Nama / Inisial & Usia}}
-No. RM / Ruangan : {{No RM / Ruang}}
-Tanggal / Jam    : {{Tanggal & Jam}}
-
-S (Subjective):
-- Keluhan Utama  : {{Keluhan Utama}}
-- Anamnesis      : {{Riwayat Singkat}}
-
-O (Objective):
-- Tanda Vital    : TD {{TD}} mmHg | N {{Nadi}} x/m | RR {{RR}} x/m | T {{Suhu}} °C | SpO2 {{SpO2}}%
-- Pemeriksaan    : {{Temuan Fisik & Lab}}
-
-A (Assessment):
-- Diagnosis Kerja: {{Diagnosis Kerja}}
-- Diagnosis Banding: {{Diagnosis Banding}}
-
-P (Plan):
-- Terapi         : {{Terapi & Dosis}}
-- Monitoring     : {{Rencana Monitoring & Edukasi}}`
-            },
-            {
-                id: 'gen-pico-via',
-                title: 'Critical Appraisal PICO-VIA',
-                category: 'Akademik / EBP',
-                desc: 'Template telaah kritis jurnal ilmiah berbasis PICO serta evaluasi Validity, Importance, dan Applicability.',
-                type: 'template',
-                content: `TELAAH KRITIS JURNAL (CRITICAL APPRAISAL)
---------------------------------------------------
-Judul Artikel : {{Judul Artikel}}
-Penulis/Tahun : {{Penulis & Tahun}}
-Jurnal        : {{Nama Jurnal}}
-
-1. ANALISIS PICO
-- Population (P)   : {{Population}}
-- Intervention (I) : {{Intervention}}
-- Comparison (C)   : {{Comparison}}
-- Outcome (O)      : {{Outcome}}
-
-2. VALIDITY (Validitas)
-- Desain & Randomisasi : {{Desain Studi & Randomisasi}}
-- Blinding & Follow-up : {{Blinding & Completeness}}
-
-3. IMPORTANCE (Kepentingan Klinis)
-- Hasil Utama (RR/OR/HR/NNT) : {{Hasil Statistik Utama}}
-- Interval Kepercayaan (95% CI) : {{Confidence Interval}}
-
-4. APPLICABILITY (Penerapan pada Pasien)
-- Kesesuaian & Kesimpulan : {{Kesimpulan Klinis}}`
-            },
+      // Jika file merupakan Google Docs/Sheets/Slides asli, konversi ke PDF agar langsung tampil di halaman
+      if (origMime.indexOf("application/vnd.google-apps.") === 0) {
+        blob = file.getAs("application/pdf");
+        outMime = "application/pdf";
+        if (!/\\.pdf$/i.test(outName)) outName = outName + ".pdf";
+      } else {
+// ... existing code ... -->
             {
                 id: 'gen-map-egfr',
                 title: 'Kalkulator Klinis MAP & eGFR (Custom JS)',
@@ -1208,15 +1233,15 @@ Jurnal        : {{Nama Jurnal}}
 <head>
 <meta charset="UTF-8">
 <style>
-  body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; padding: 18px; margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px; box-shadow: 0 2px 6px rgba(15,23,42,.04); }
-  h3 { margin: 0 0 12px; font-size: 15px; color: #0f172a; }
-  label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin: 8px 0 4px; }
+  body { font-family: Inter, system-ui, sans-serif; padding: 18px; background: #f8fafc; color: #0f172a; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
+  h3 { margin: 0 0 10px; font-size: 14px; color: #0f172a; }
+  label { display: block; font-size: 11px; font-weight: 600; color: #475569; margin: 8px 0 4px; }
   input, select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; }
-  button { margin-top: 12px; width: 100%; padding: 10px; border: none; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; cursor: pointer; }
+  button { margin-top: 12px; width: 100%; padding: 9px; border: 0; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
   button:hover { background: #0f766e; }
-  .res { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f0fdfa; border: 1px solid #99f6e4; font-size: 13px; font-weight: 600; color: #115e59; }
+  .res { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f0fdfa; border: 1px solid #99f6e4; font-size: 12px; font-weight: 600; color: #115e59; }
 </style>
 </head>
 <body>
@@ -1224,48 +1249,108 @@ Jurnal        : {{Nama Jurnal}}
     <div class="card">
       <h3>Kalkulator MAP (Mean Arterial Pressure)</h3>
       <label>Tekanan Sistolik (mmHg)</label>
-      <input type="number" id="sbp" value="120">
+      <input type="number" id="sbp" value="120" min="30" max="300">
       <label>Tekanan Diastolik (mmHg)</label>
-      <input type="number" id="dbp" value="80">
+      <input type="number" id="dbp" value="80" min="20" max="200">
       <button onclick="calcMAP()">Hitung MAP</button>
       <div id="map-res" class="res">MAP: 93.3 mmHg (Normal: 70–100 mmHg)</div>
     </div>
     <div class="card">
       <h3>Kalkulator eGFR (CKD-EPI 2021)</h3>
       <label>Kreatinin Serum (mg/dL)</label>
-      <input type="number" step="0.01" id="scr" value="1.0">
+      <input type="number" id="scr" step="0.01" value="1.0" min="0.1">
       <label>Usia (Tahun)</label>
-      <input type="number" id="age" value="45">
+      <input type="number" id="age" value="40" min="18" max="120">
       <label>Jenis Kelamin</label>
       <select id="sex"><option value="M">Laki-laki</option><option value="F">Perempuan</option></select>
       <button onclick="calcEGFR()">Hitung eGFR</button>
-      <div id="egfr-res" class="res">Tekan tombol untuk menghitung eGFR.</div>
+      <div id="egfr-res" class="res">Tekan Hitung eGFR untuk melihat hasil</div>
     </div>
   </div>
   <script>
     function calcMAP() {
-      const s = parseFloat(document.getElementById('sbp').value) || 0;
-      const d = parseFloat(document.getElementById('dbp').value) || 0;
-      const map = ((s + 2 * d) / 3).toFixed(1);
-      const status = map < 65 ? 'Hipotensi (<65)' : (map <= 100 ? 'Normal (70-100)' : 'Meningkat (>100)');
-      document.getElementById('map-res').textContent = 'MAP: ' + map + ' mmHg — ' + status;
+      var s = parseFloat(document.getElementById('sbp').value);
+      var d = parseFloat(document.getElementById('dbp').value);
+      if (!s || !d) return;
+      var map = (s + 2 * d) / 3;
+      var status = map < 65 ? 'Hipotensi / Perfusi Rendah' : (map <= 100 ? 'Normal' : 'Meningkat');
+      document.getElementById('map-res').textContent = 'MAP: ' + map.toFixed(1) + ' mmHg (' + status + ')';
     }
     function calcEGFR() {
-      const scr = parseFloat(document.getElementById('scr').value);
-      const age = parseFloat(document.getElementById('age').value);
-      const isF = document.getElementById('sex').value === 'F';
+      var scr = parseFloat(document.getElementById('scr').value);
+      var age = parseFloat(document.getElementById('age').value);
+      var sex = document.getElementById('sex').value;
       if (!scr || !age) return;
-      const k = isF ? 0.7 : 0.9;
-      const a = isF ? -0.241 : -0.302;
-      const minP = Math.pow(Math.min(scr / k, 1), a);
-      const maxP = Math.pow(Math.max(scr / k, 1), -1.200);
-      const egfr = (142 * minP * maxP * Math.pow(0.9938, age) * (isF ? 1.012 : 1)).toFixed(1);
-      document.getElementById('egfr-res').textContent = 'eGFR (CKD-EPI 2021): ' + egfr + ' mL/min/1.73m²';
+      var k = sex === 'F' ? 0.7 : 0.9;
+      var a = sex === 'F' ? -0.241 : -0.302;
+      var sexFactor = sex === 'F' ? 1.012 : 1.0;
+      var egfr = 142 * Math.pow(Math.min(scr / k, 1), a) * Math.pow(Math.max(scr / k, 1), -1.200) * Math.pow(0.9938, age) * sexFactor;
+      var stage = egfr >= 90 ? 'G1 (Normal)' : egfr >= 60 ? 'G2' : egfr >= 45 ? 'G3a' : egfr >= 30 ? 'G3b' : egfr >= 15 ? 'G4' : 'G5';
+      document.getElementById('egfr-res').textContent = 'eGFR: ' + egfr.toFixed(1) + ' mL/min/1.73m² • Kategori ' + stage;
     }
-    calcEGFR();
   <\/script>
 </body>
 </html>`
+            }
+        ];
+
+        // ==================== KONFIGURASI FOLDER & KATEGORI PUSTAKA DIGITAL ====================
+        const LIBRARY_CATEGORIES = [
+            {
+                name: 'Textbook',
+                icon: 'book-open',
+                desc: 'Buku referensi, e-book, modul, dan literatur akademik',
+                tabBg: 'bg-indigo-500',
+                iconBg: 'bg-indigo-50 text-indigo-600 border-indigo-200',
+                badgeCls: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            },
+            {
+                name: 'Daily Record',
+                icon: 'clipboard-list',
+                desc: 'Catatan harian, logbook stase, dan rekap aktivitas',
+                tabBg: 'bg-teal-500',
+                iconBg: 'bg-teal-50 text-teal-600 border-teal-200',
+                badgeCls: 'bg-teal-50 text-teal-700 border-teal-200'
+            },
+            {
+                name: 'Medical Report',
+                icon: 'file-heart',
+                desc: 'Laporan medis, resume klinis, dan hasil pemeriksaan',
+                tabBg: 'bg-emerald-500',
+                iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+                badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            },
+            {
+                name: 'Morning Report',
+                icon: 'sunrise',
+                desc: 'Slide presentasi jaga, kasus pagi, dan diskusi kasus',
+                tabBg: 'bg-amber-500',
+                iconBg: 'bg-amber-50 text-amber-600 border-amber-200',
+                badgeCls: 'bg-amber-50 text-amber-700 border-amber-200'
+            },
+            {
+                name: 'Medical Certificate',
+                icon: 'badge-check',
+                desc: 'Surat keterangan medis, sertifikat kesehatan, dan dokumen resmi',
+                tabBg: 'bg-sky-500',
+                iconBg: 'bg-sky-50 text-sky-600 border-sky-200',
+                badgeCls: 'bg-sky-50 text-sky-700 border-sky-200'
+            },
+            {
+                name: 'Fit To Dive',
+                icon: 'waves',
+                desc: 'Evaluasi kelaikan menyelam, hiperbarik, dan formulir Fit To Dive',
+                tabBg: 'bg-cyan-500',
+                iconBg: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+                badgeCls: 'bg-cyan-50 text-cyan-700 border-cyan-200'
+            },
+            {
+                name: 'Lain-lain',
+                icon: 'folder',
+                desc: 'Dokumen pendukung, arsip umum, dan catatan lainnya',
+                tabBg: 'bg-slate-500',
+                iconBg: 'bg-slate-100 text-slate-600 border-slate-200',
+                badgeCls: 'bg-slate-100 text-slate-700 border-slate-200'
             }
         ];
 
@@ -1273,11 +1358,12 @@ Jurnal        : {{Nama Jurnal}}
             {
                 id: 'lib-welcome',
                 title: 'Panduan Cepat Pustaka Digital Baronauts7',
-                category: 'Catatan Stase',
+                category: 'Lain-lain',
                 type: 'note',
                 tags: 'Panduan, Google Drive, Admin',
                 favorite: true,
-                content: `Selamat datang di Pustaka Digital Baronauts7!\n\n1. Untuk pengguna standar: Anda dapat membaca pratinjau dan mengunduh file Google Drive maupun catatan lokal secara 1-klik.\n2. Untuk Admin (dr. Dev Azhari Sandini / NIM H5C02610001): Klik tombol "Masuk Admin" di sudut kanan atas dan masukkan kode masuk untuk membuka fitur Hubungkan Google Drive, Drag & Drop Upload, Tambah/Edit Generator, serta manajemen dokumen.`,
+                content: `Selamat datang di Pustaka Digital Baronauts7!\n\n1. Pilih "Semua File" untuk menjelajahi dokumen dalam tampilan Folder rapi berdasarkan kategori (Textbook, Daily Record, Medical Report, Morning Report, Medical Certificate, Fit To Dive, dan Lain-lain).\n2. Gunakan pengurutan Tanggal Terbaru, A–Z, atau Z–A sesuai kebutuhan.\n3. Untuk Admin (dr. Dev Azhari Sandini / NIM H5C02610001): Klik tombol "Masuk Admin" di sudut kanan atas untuk mengunggah dan mengelola file.`,
+                createdMs: 1700000000000,
                 createdAt: 'Default Sistem'
             }
         ];
@@ -1316,7 +1402,16 @@ Jurnal        : {{Nama Jurnal}}
         let gdriveFolderUrl = (localStorage.getItem(STORAGE_KEYS.GDRIVE_FOLDER_URL) || '').trim();
         let gdriveItems = loadFromStorage(STORAGE_KEYS.GDRIVE_CACHE, []);
 
+        // In-memory cache & state for Private In-App Document Reader (Zero Google Drive Redirect)
+        const gdriveBlobCache = new Map();
+        let activeInlineDocItem = null;
+        let activeInlineDocBinary = null;
+        let activePdfState = { doc: null, scale: 1.25, renderToken: 0 };
+        let activeXlsxWorkbook = null;
+
         let currentTab = 'generators';
+        let libraryViewMode = 'folders'; // 'folders' | 'files' (saat kategori = 'all')
+        let libraryOnlyFavorites = false;
         let activePhotoLogForDownload = null;
         let pendingConfirmCallback = null;
         let adminModeUnlocked = false;
@@ -1873,10 +1968,10 @@ Jurnal        : {{Nama Jurnal}}
 
             if (connected) {
                 pill.className = 'text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
-                pill.textContent = `Terhubung • ${gdriveItems.length} File Cloud`;
+                pill.textContent = `Terhubung • ${gdriveItems.length} File Privat`;
                 desc.innerHTML = isAdmin
-                    ? 'Tersimpan otomatis di folder <strong>Baronauts7_Pustaka_Digital</strong> pada Google Drive Anda. Mode Admin aktif — Anda dapat upload, sinkronisasi, dan hapus file.'
-                    : 'Terhubung ke Google Drive Pustaka. Anda dapat melakukan <strong>Pratinjau & Unduh 1-Klik</strong>. Fitur upload & edit khusus akun Admin.';
+                    ? '<strong>Mode Privat Aktif:</strong> Semua file langsung tampil dan dapat diunduh di halaman ini tanpa mengarahkan pengguna ke halaman Google Drive.'
+                    : '<strong>Mode Privat Aktif:</strong> Seluruh dokumen tampil langsung di halaman ini tanpa membuka halaman Google Drive. Fitur upload & edit khusus akun Admin.';
                 iconBox.className = 'w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0';
 
                 btnSync.classList.remove('hidden');
@@ -1976,6 +2071,8 @@ Jurnal        : {{Nama Jurnal}}
                     localStorage.removeItem(STORAGE_KEYS.GDRIVE_URL);
                     localStorage.removeItem(STORAGE_KEYS.GDRIVE_FOLDER_URL);
                     localStorage.removeItem(STORAGE_KEYS.GDRIVE_CACHE);
+                    clearDriveBlobCache();
+                    closeInlineDocumentViewer();
                     closeModal('modal-gdrive-settings');
                     updateDriveStatusBanner();
                     refreshAllViews();
@@ -1986,33 +2083,46 @@ Jurnal        : {{Nama Jurnal}}
 
         async function syncGoogleDriveFiles(showFeedback = false) {
             if (!isGoogleDriveConnected()) return;
-            const syncBtn = document.getElementById('btn-gdrive-sync');
-            if (syncBtn) syncBtn.classList.add('opacity-60', 'pointer-events-none');
+            const btn = document.getElementById('btn-gdrive-sync');
+            const origHTML = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Menyinkronkan...</span>';
+                if (window.lucide) lucide.createIcons();
+            }
 
             try {
                 const res = await fetch(`${gdriveWebAppUrl}?action=list`, { method: 'GET' });
                 const data = await res.json();
-                if (data && data.ok) {
-                    gdriveItems = Array.isArray(data.items) ? data.items : [];
-                    if (data.folderUrl) {
-                        gdriveFolderUrl = data.folderUrl;
-                        localStorage.setItem(STORAGE_KEYS.GDRIVE_FOLDER_URL, gdriveFolderUrl);
-                    }
-                    saveToStorage(STORAGE_KEYS.GDRIVE_CACHE, gdriveItems);
-                    updateDriveStatusBanner();
-                    refreshAllViews();
-                    if (showFeedback) showToast(`Sinkronisasi selesai (${gdriveItems.length} file Google Drive).`, 'success');
-                } else {
-                    throw new Error(data?.error || 'Gagal memuat file Drive.');
+                if (!data || !data.ok) {
+                    throw new Error(data?.error || 'Gagal membaca daftar file Google Drive.');
+                }
+
+                gdriveItems = Array.isArray(data.items) ? data.items : [];
+                if (data.folderUrl) {
+                    gdriveFolderUrl = data.folderUrl;
+                    localStorage.setItem(STORAGE_KEYS.GDRIVE_FOLDER_URL, gdriveFolderUrl);
+                }
+                saveToStorage(STORAGE_KEYS.GDRIVE_CACHE, gdriveItems);
+                updateDriveStatusBanner();
+                refreshAllViews();
+                if (showFeedback) {
+                    showToast(`Sinkronisasi selesai (${gdriveItems.length} file cloud).`, 'success');
                 }
             } catch (err) {
-                if (showFeedback) showToast('Gagal sinkronisasi Google Drive. Cek koneksi internet Anda.', 'error');
+                if (showFeedback) {
+                    showToast(err.message || 'Gagal menyinkronkan Google Drive.', 'error');
+                }
             } finally {
-                if (syncBtn) syncBtn.classList.remove('opacity-60', 'pointer-events-none');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHTML;
+                    if (window.lucide) lucide.createIcons();
+                }
             }
         }
 
-        function readFileAsBase64(file) {
+        function fileToBase64(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = () => {
@@ -2020,32 +2130,30 @@ Jurnal        : {{Nama Jurnal}}
                     const base64 = result.includes(',') ? result.split(',')[1] : result;
                     resolve(base64);
                 };
-                reader.onerror = () => reject(new Error('Gagal membaca file.'));
+                reader.onerror = () => reject(new Error('Gagal membaca file dari perangkat.'));
                 reader.readAsDataURL(file);
             });
         }
 
-        async function uploadSingleFileToGoogleDrive(file, { title, category, tags }) {
-            if (!isAdminModeActive()) {
-                throw new Error('Akses ditolak: Upload file ke Google Drive khusus akun Admin.');
-            }
+        async function uploadSingleFileToGoogleDrive(file, meta = {}) {
             if (!isGoogleDriveConnected()) {
                 throw new Error('Google Drive belum terhubung.');
             }
+            if (!file) throw new Error('File tidak ditemukan.');
             if (file.size > 25 * 1024 * 1024) {
-                throw new Error(`Ukuran "${file.name}" melebihi 25 MB. Unggah lewat tombol "Buka Folder Drive" lalu klik Sinkronkan.`);
+                throw new Error(`Ukuran "${file.name}" melebihi 25 MB. Unggah lewat folder Drive lalu klik Sinkronkan.`);
             }
 
-            const base64Data = await readFileAsBase64(file);
+            const base64Data = await fileToBase64(file);
             const payload = {
                 action: 'upload',
                 fileName: file.name,
                 mimeType: file.type || 'application/octet-stream',
                 base64Data,
-                title: title || file.name.replace(/\.[^/.]+$/, ''),
-                category: category || 'Lainnya',
-                tags: tags || 'Google Drive',
-                uploadedBy: activeSession ? `${activeSession.name} (${activeSession.nim})` : ''
+                title: meta.title || file.name.replace(/\.[^/.]+$/, ''),
+                category: normalizeLibraryCategory(meta.category || 'Lain-lain'),
+                tags: meta.tags || '',
+                uploadedBy: activeSession ? `${activeSession.name} (${activeSession.nim})` : 'Admin'
             };
 
             const res = await fetch(gdriveWebAppUrl, {
@@ -2055,12 +2163,14 @@ Jurnal        : {{Nama Jurnal}}
             });
             const data = await res.json();
             if (!data || !data.ok || !data.item) {
-                throw new Error(data?.error || 'Upload ke Google Drive gagal.');
+                throw new Error(data?.error || `Gagal mengunggah "${file.name}".`);
             }
+
             if (data.folderUrl) {
                 gdriveFolderUrl = data.folderUrl;
                 localStorage.setItem(STORAGE_KEYS.GDRIVE_FOLDER_URL, gdriveFolderUrl);
             }
+
             gdriveItems.unshift(data.item);
             saveToStorage(STORAGE_KEYS.GDRIVE_CACHE, gdriveItems);
             updateDriveStatusBanner();
@@ -2070,340 +2180,552 @@ Jurnal        : {{Nama Jurnal}}
 
         function handleQuickDragOver(e) {
             e.preventDefault();
-            document.getElementById('gdrive-dropzone')?.classList.add('dropzone-active');
+            e.stopPropagation();
+            const dz = document.getElementById('gdrive-dropzone');
+            if (dz) dz.classList.add('dropzone-active');
         }
 
         function handleQuickDragLeave(e) {
             e.preventDefault();
-            document.getElementById('gdrive-dropzone')?.classList.remove('dropzone-active');
+            e.stopPropagation();
+            const dz = document.getElementById('gdrive-dropzone');
+            if (dz) dz.classList.remove('dropzone-active');
         }
 
         function handleQuickDrop(e) {
             e.preventDefault();
-            document.getElementById('gdrive-dropzone')?.classList.remove('dropzone-active');
-            const files = Array.from(e.dataTransfer?.files || []);
-            if (files.length > 0) processQuickUploadFiles(files);
+            e.stopPropagation();
+            const dz = document.getElementById('gdrive-dropzone');
+            if (dz) dz.classList.remove('dropzone-active');
+            const files = e.dataTransfer?.files;
+            if (files && files.length > 0) {
+                processQuickUploadFiles(files);
+            }
         }
 
         function handleQuickFileSelect(e) {
-            const files = Array.from(e.target.files || []);
-            e.target.value = '';
-            if (files.length > 0) processQuickUploadFiles(files);
+            const files = e.target?.files;
+            if (files && files.length > 0) {
+                processQuickUploadFiles(files);
+            }
+            if (e.target) e.target.value = '';
         }
 
-        async function processQuickUploadFiles(files) {
+        async function processQuickUploadFiles(fileList) {
             if (!requireAdminAccess('mengunggah file ke Google Drive')) return;
             if (!isGoogleDriveConnected()) {
                 showToast('Hubungkan Google Drive terlebih dahulu.', 'error');
                 return;
             }
+
+            const files = Array.from(fileList || []);
+            if (files.length === 0) return;
+
+            const category = normalizeLibraryCategory(document.getElementById('quick-upload-category')?.value || 'Lain-lain');
             const queueEl = document.getElementById('gdrive-upload-queue');
-            const category = document.getElementById('quick-upload-category')?.value || 'Lainnya';
-            queueEl.classList.remove('hidden');
+            if (queueEl) {
+                queueEl.classList.remove('hidden');
+                queueEl.innerHTML = '';
+            }
 
             let successCount = 0;
             for (const file of files) {
-                const rowId = `uq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
                 const row = document.createElement('div');
-                row.id = rowId;
-                row.className = 'p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2 text-xs';
+                row.className = 'p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs';
                 row.innerHTML = `
-                    <div class="min-w-0 flex-1">
-                        <p class="font-semibold text-navy-900 truncate">${escapeHTML(file.name)}</p>
-                        <p class="text-[10px] text-slate-500">${formatFileSize(file.size)} • ${escapeHTML(category)}</p>
-                    </div>
-                    <span class="uq-status px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-semibold text-[10px] shrink-0">Mengunggah...</span>
+                    <span class="font-medium text-navy-900 truncate flex items-center gap-2">
+                        <i data-lucide="loader-2" class="w-3.5 h-3.5 text-teal-600 animate-spin shrink-0"></i>
+                        <span class="truncate">${escapeHTML(file.name)}</span>
+                    </span>
+                    <span class="text-[11px] font-mono text-slate-500 shrink-0">Mengunggah ke ${escapeHTML(category)}...</span>
                 `;
-                queueEl.prepend(row);
+                if (queueEl) queueEl.appendChild(row);
+                if (window.lucide) lucide.createIcons();
 
                 try {
                     await uploadSingleFileToGoogleDrive(file, {
                         title: file.name.replace(/\.[^/.]+$/, ''),
                         category,
-                        tags: 'Google Drive'
+                        tags: category
                     });
                     successCount++;
-                    const badge = row.querySelector('.uq-status');
-                    if (badge) {
-                        badge.className = 'uq-status px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-semibold text-[10px] shrink-0';
-                        badge.textContent = 'Selesai ✓';
-                    }
+                    row.className = 'p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs';
+                    row.innerHTML = `
+                        <span class="font-semibold text-emerald-900 truncate flex items-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                            <span class="truncate">${escapeHTML(file.name)}</span>
+                        </span>
+                        <span class="text-[11px] font-bold text-emerald-700 shrink-0">Tersimpan • ${escapeHTML(category)}</span>
+                    `;
                 } catch (err) {
-                    const badge = row.querySelector('.uq-status');
-                    if (badge) {
-                        badge.className = 'uq-status px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-semibold text-[10px] shrink-0';
-                        badge.textContent = 'Gagal';
-                    }
-                    showToast(err.message || `Gagal upload ${file.name}`, 'error');
+                    row.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 text-xs';
+                    row.innerHTML = `
+                        <span class="font-semibold text-rose-900 truncate flex items-center gap-2">
+                            <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i>
+                            <span class="truncate">${escapeHTML(file.name)}</span>
+                        </span>
+                        <span class="text-[11px] text-rose-700 shrink-0">${escapeHTML(err.message || 'Gagal')}</span>
+                    `;
                 }
+                if (window.lucide) lucide.createIcons();
             }
 
             if (successCount > 0) {
-                showToast(`${successCount} file berhasil diunggah ke Google Drive!`, 'success');
+                showToast(`${successCount} file berhasil diunggah ke folder "${category}"!`, 'success');
             }
             setTimeout(() => {
-                if (queueEl && queueEl.children.length > 0) {
-                    queueEl.innerHTML = '';
+                if (queueEl) {
                     queueEl.classList.add('hidden');
+                    queueEl.innerHTML = '';
                 }
-            }, 6000);
+            }, 5000);
         }
 
-        // ==================== FULL-FACE AI & FACE RECOGNITION ENGINE ====================
-        function avgPoint(points) {
-            if (!points || !points.length) return { x: 0, y: 0 };
-            let sx = 0, sy = 0;
-            for (const p of points) { sx += p.x; sy += p.y; }
-            return { x: sx / points.length, y: sy / points.length };
-        }
-
-        function euclideanDistance(a, b) {
-            if (!a || !b || a.length !== b.length) return 1;
-            let sum = 0;
-            for (let i = 0; i < a.length; i++) {
-                const d = a[i] - b[i];
-                sum += d * d;
-            }
-            return Math.sqrt(sum);
-        }
-
-        function findBestFaceMatch(descriptor) {
-            if (!descriptor || !faceProfiles.length) return null;
-            let bestProfile = null;
-            let bestDist = Infinity;
-
-            for (const profile of faceProfiles) {
-                const list = Array.isArray(profile.descriptors) ? profile.descriptors : [];
-                for (const sample of list) {
-                    const dist = euclideanDistance(descriptor, sample);
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        bestProfile = profile;
-                    }
+        // ==================== IN-APP PRIVATE DOCUMENT PROXY & RENDERER ====================
+        function clearDriveBlobCache() {
+            for (const entry of gdriveBlobCache.values()) {
+                if (entry && entry.blobUrl) {
+                    try { URL.revokeObjectURL(entry.blobUrl); } catch (e) {}
                 }
             }
-
-            if (bestProfile && bestDist <= FACE_MATCH_DISTANCE_THRESHOLD) {
-                return { profile: bestProfile, distance: bestDist };
-            }
-            return null;
+            gdriveBlobCache.clear();
         }
 
-        function measureFaceRegionBrightness(videoEl, box) {
-            try {
-                const canvas = document.createElement('canvas');
-                const size = 40;
-                canvas.width = size;
-                canvas.height = size;
-                const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                const sx = Math.max(0, Math.floor(box.x));
-                const sy = Math.max(0, Math.floor(box.y));
-                const sw = Math.max(10, Math.min(videoEl.videoWidth - sx, Math.floor(box.width)));
-                const sh = Math.max(10, Math.min(videoEl.videoHeight - sy, Math.floor(box.height)));
-                ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, size, size);
-                const data = ctx.getImageData(0, 0, size, size).data;
-                let total = 0;
-                const pixels = data.length / 4;
-                for (let i = 0; i < data.length; i += 4) {
-                    total += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
-                }
-                return total / Math.max(pixels, 1);
-            } catch (err) {
-                return 120;
+        function base64ToUint8Array(base64) {
+            const binaryStr = atob(base64);
+            const len = binaryStr.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryStr.charCodeAt(i);
             }
+            return bytes;
         }
 
-        function evaluateFullFaceDetection(detections, videoEl) {
-            const vw = videoEl.videoWidth || 640;
-            const vh = videoEl.videoHeight || 480;
-
-            if (!detections || detections.length === 0) {
-                return {
-                    valid: false,
-                    reason: 'Tidak ada wajah terdeteksi. Posisikan wajah utuh menghadap kamera.',
-                    score: 0, faceCount: 0, fullInFrame: false, goodPose: false, box: null, landmarks: null
-                };
+        async function fetchPrivateDriveFile(item) {
+            if (!item || !item.driveId) throw new Error('Data file tidak valid.');
+            if (gdriveBlobCache.has(item.driveId)) {
+                return gdriveBlobCache.get(item.driveId);
+            }
+            if (!isGoogleDriveConnected()) {
+                throw new Error('Koneksi Google Drive belum aktif.');
             }
 
-            if (detections.length > 1) {
-                return {
-                    valid: false,
-                    reason: `Terdeteksi ${detections.length} wajah. Pastikan hanya 1 wajah yang terlihat di kamera.`,
-                    score: 0, faceCount: detections.length, fullInFrame: false, goodPose: false,
-                    box: detections[0].detection.box, landmarks: detections[0].landmarks
-                };
-            }
+            const url = `${gdriveWebAppUrl}?action=getFile&id=${encodeURIComponent(item.driveId)}`;
+            const res = await fetch(url, { method: 'GET' });
+            const data = await res.json();
 
-            const det = detections[0];
-            const score = det.detection.score || 0;
-            const box = det.detection.box;
-            const landmarks = det.landmarks;
-            const pts = landmarks ? landmarks.positions : [];
-
-            if (score < 0.36) {
-                return {
-                    valid: false,
-                    reason: 'Wajah kurang jelas atau sebagian tertutup. Hadapkan wajah ke kamera.',
-                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks
-                };
-            }
-
-            const widthRatio = box.width / vw;
-            const heightRatio = box.height / vh;
-            if (widthRatio < 0.11 || heightRatio < 0.14) {
-                return {
-                    valid: false,
-                    reason: 'Wajah terlalu jauh. Dekatkan sedikit agar wajah terlihat jelas.',
-                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks
-                };
-            }
-            if (widthRatio > 0.94 || heightRatio > 0.96) {
-                return {
-                    valid: false,
-                    reason: 'Wajah terlalu dekat/terpotong. Mundurkan sedikit agar seluruh wajah masuk frame.',
-                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks
-                };
-            }
-
-            const marginX = vw * 0.01;
-            const marginY = vh * 0.01;
-            const boxInside = (
-                box.x >= -vw * 0.02 &&
-                box.y >= -vh * 0.02 &&
-                (box.x + box.width) <= (vw * 1.02) &&
-                (box.y + box.height) <= (vh * 1.02)
-            );
-
-            let coreFeaturesInside = pts.length === 68;
-            if (coreFeaturesInside) {
-                const coreIndices = [8, 19, 24, 30, 36, 39, 42, 45, 48, 54, 57];
-                for (const idx of coreIndices) {
-                    const p = pts[idx];
-                    if (!p || p.x < marginX || p.x > vw - marginX || p.y < marginY || p.y > vh - marginY) {
-                        coreFeaturesInside = false;
-                        break;
-                    }
+            if (!data || !data.ok || !data.base64Data) {
+                const errMsg = data?.error || 'Gagal memuat file dari server.';
+                if (errMsg.toLowerCase().includes('action tidak dikenal')) {
+                    const upgradeErr = new Error('UPGRADE_SCRIPT_REQUIRED');
+                    upgradeErr.isScriptOutdated = true;
+                    throw upgradeErr;
                 }
+                throw new Error(errMsg);
             }
 
-            if (!boxInside || !coreFeaturesInside) {
-                return {
-                    valid: false,
-                    reason: 'Bagian wajah terpotong di tepi layar. Posisikan wajah di tengah oval.',
-                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks
-                };
-            }
+            const bytes = base64ToUint8Array(data.base64Data);
+            const mimeType = data.mimeType || item.mimeType || 'application/octet-stream';
+            const fileName = data.fileName || item.fileName || item.title || 'dokumen';
+            const blob = new Blob([bytes], { type: mimeType });
+            const blobUrl = URL.createObjectURL(blob);
 
-            const leftEye = avgPoint(landmarks.getLeftEye());
-            const rightEye = avgPoint(landmarks.getRightEye());
-            const nose = landmarks.getNose();
-            const noseTip = nose[3] || avgPoint(nose);
-            const jaw = landmarks.getJawOutline();
-            const jawLeft = jaw[0];
-            const jawRight = jaw[16];
-
-            const eyeDx = rightEye.x - leftEye.x;
-            const eyeDy = rightEye.y - leftEye.y;
-            const rollDeg = Math.abs(Math.atan2(eyeDy, eyeDx) * (180 / Math.PI));
-            if (rollDeg > 24) {
-                return {
-                    valid: false,
-                    reason: 'Posisi kepala terlalu miring. Tegakkan kepala menghadap kamera.',
-                    score, faceCount: 1, fullInFrame: true, goodPose: false, box, landmarks
-                };
-            }
-
-            const distLeft = Math.abs(noseTip.x - jawLeft.x);
-            const distRight = Math.abs(jawRight.x - noseTip.x);
-            const maxSide = Math.max(distLeft, distRight, 1);
-            const minSide = Math.min(distLeft, distRight);
-            const yawRatio = minSide / maxSide;
-            if (yawRatio < 0.32) {
-                return {
-                    valid: false,
-                    reason: 'Wajah terlalu menyamping. Hadapkan wajah ke kamera depan.',
-                    score, faceCount: 1, fullInFrame: true, goodPose: false, box, landmarks
-                };
-            }
-
-            const brightness = measureFaceRegionBrightness(videoEl, box);
-            if (brightness < 22) {
-                return {
-                    valid: false,
-                    reason: 'Pencahayaan terlalu gelap. Tambah cahaya agar wajah terlihat jelas.',
-                    score, faceCount: 1, fullInFrame: true, goodPose: false, box, landmarks
-                };
-            }
-
-            return {
-                valid: true,
-                reason: `Wajah utuh terverifikasi (${Math.round(score * 100)}%)`,
-                score,
-                faceCount: 1,
-                fullInFrame: true,
-                goodPose: true,
-                box,
-                landmarks
+            const cached = {
+                bytes,
+                arrayBuffer: bytes.buffer,
+                blob,
+                blobUrl,
+                mimeType,
+                fileName,
+                fileSize: data.fileSize || item.fileSize || formatFileSize(bytes.length)
             };
+            gdriveBlobCache.set(item.driveId, cached);
+            return cached;
         }
 
-        function drawFaceOverlay(videoEl, evalRes) {
-            const canvas = document.getElementById('face-overlay-canvas');
-            if (!canvas || !videoEl || !videoEl.videoWidth) return;
-            const rect = videoEl.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
+        async function downloadDriveFileInApp(id, btnEl = null) {
+            const item = findLibraryItemById(id);
+            if (!item) return;
 
-            if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
-                canvas.width = Math.round(rect.width);
-                canvas.height = Math.round(rect.height);
+            let origHTML = '';
+            if (btnEl) {
+                origHTML = btnEl.innerHTML;
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Mengunduh...</span>';
+                if (window.lucide) lucide.createIcons();
+            } else {
+                showToast(`Menyiapkan unduhan "${item.title}"...`, 'info');
             }
 
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            try {
+                const fileObj = await fetchPrivateDriveFile(item);
+                const a = document.createElement('a');
+                a.href = fileObj.blobUrl;
+                a.download = fileObj.fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showToast(`"${fileObj.fileName}" berhasil diunduh langsung!`, 'success');
+            } catch (err) {
+                if (err && err.isScriptOutdated) {
+                    showToast('Apps Script masih versi lama (v1). Admin perlu memperbarui kode Apps Script ke v2 agar unduh privat di halaman aktif.', 'error');
+                } else {
+                    showToast(err.message || 'Gagal mengunduh file.', 'error');
+                }
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = origHTML;
+                    if (window.lucide) lucide.createIcons();
+                }
+            }
+        }
 
-            const cx = canvas.width / 2;
-            const cy = canvas.height / 2;
-            const rx = Math.min(canvas.width * 0.27, 92);
-            const ry = Math.min(canvas.height * 0.39, 102);
+        function closeInlineDocumentViewer() {
+            activePdfState.renderToken++;
+            activePdfState.doc = null;
+            activeInlineDocItem = null;
+            activeInlineDocBinary = null;
+            activeXlsxWorkbook = null;
+            const panel = document.getElementById('inline-doc-viewer');
+            const body = document.getElementById('inline-viewer-body');
+            if (panel) panel.classList.add('hidden');
+            if (body) body.innerHTML = '';
+        }
 
-            ctx.save();
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-            ctx.strokeStyle = evalRes.valid ? 'rgba(16, 185, 129, 0.9)' : 'rgba(248, 250, 252, 0.5)';
-            ctx.lineWidth = evalRes.valid ? 3 : 2;
-            ctx.setLineDash(evalRes.valid ? [] : [6, 5]);
-            ctx.stroke();
-            ctx.restore();
+        async function downloadActiveInlineDoc() {
+            if (!activeInlineDocItem) return;
+            if (activeInlineDocItem.type === 'gdrive') {
+                if (activeInlineDocBinary && activeInlineDocBinary.blobUrl) {
+                    const a = document.createElement('a');
+                    a.href = activeInlineDocBinary.blobUrl;
+                    a.download = activeInlineDocBinary.fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    showToast(`"${activeInlineDocBinary.fileName}" berhasil diunduh langsung!`, 'success');
+                } else {
+                    const btn = document.getElementById('inline-viewer-download-btn');
+                    await downloadDriveFileInApp(activeInlineDocItem.id, btn);
+                }
+            } else if (activeInlineDocItem.type === 'file' && activeInlineDocItem.fileData) {
+                const a = document.createElement('a');
+                a.href = activeInlineDocItem.fileData;
+                a.download = activeInlineDocItem.fileName || 'dokumen';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            } else if (activeInlineDocItem.type === 'note') {
+                const slug = (activeInlineDocItem.title || 'catatan').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                triggerDownload(`${slug}.txt`, activeInlineDocItem.content || '');
+            }
+        }
 
-            if (evalRes.box) {
-                const vw = videoEl.videoWidth;
-                const vh = videoEl.videoHeight;
-                const scale = Math.max(canvas.width / vw, canvas.height / vh);
-                const offsetX = (canvas.width - vw * scale) / 2;
-                const offsetY = (canvas.height - vh * scale) / 2;
+        async function renderPdfPagesIntoContainer(containerId, bytes, scale = 1.25) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            const token = ++activePdfState.renderToken;
+            activePdfState.scale = scale;
 
-                const bx = evalRes.box.x * scale + offsetX;
-                const by = evalRes.box.y * scale + offsetY;
-                const bw = evalRes.box.width * scale;
-                const bh = evalRes.box.height * scale;
+            if (!window.pdfjsLib) {
+                if (activeInlineDocBinary && activeInlineDocBinary.blobUrl) {
+                    container.innerHTML = `<iframe src="${activeInlineDocBinary.blobUrl}#toolbar=1" class="w-full h-[65vh] rounded-2xl border border-slate-300 bg-white"></iframe>`;
+                }
+                return;
+            }
 
-                ctx.strokeStyle = evalRes.valid ? '#10b981' : '#f43f5e';
-                ctx.lineWidth = 2.5;
-                ctx.strokeRect(bx, by, bw, bh);
+            try {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                if (!activePdfState.doc) {
+                    const loadingTask = window.pdfjsLib.getDocument({ data: bytes.slice() });
+                    activePdfState.doc = await loadingTask.promise;
+                }
+                if (token !== activePdfState.renderToken) return;
 
-                if (evalRes.landmarks) {
-                    const keyPoints = [
-                        avgPoint(evalRes.landmarks.getLeftEye()),
-                        avgPoint(evalRes.landmarks.getRightEye()),
-                        evalRes.landmarks.getNose()[3],
-                        avgPoint(evalRes.landmarks.getMouth())
-                    ].filter(Boolean);
-                    ctx.fillStyle = evalRes.valid ? '#34d399' : '#fb7185';
-                    for (const pt of keyPoints) {
-                        ctx.beginPath();
-                        ctx.arc(pt.x * scale + offsetX, pt.y * scale + offsetY, 3, 0, Math.PI * 2);
-                        ctx.fill();
+                const pdf = activePdfState.doc;
+                const totalPages = pdf.numPages;
+                const countBadge = document.getElementById('pdf-page-count-badge');
+                const zoomLabel = document.getElementById('pdf-zoom-label');
+                if (countBadge) countBadge.textContent = `${totalPages} Halaman`;
+                if (zoomLabel) zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+
+                container.innerHTML = '';
+                for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                    if (token !== activePdfState.renderToken) return;
+                    const page = await pdf.getPage(pageNum);
+                    const viewport = page.getViewport({ scale });
+
+                    const pageWrap = document.createElement('div');
+                    pageWrap.className = 'flex flex-col items-center gap-1.5';
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.floor(viewport.width);
+                    canvas.height = Math.floor(viewport.height);
+                    canvas.className = 'max-w-full h-auto rounded-xl shadow-md border border-slate-200 bg-white';
+
+                    const pageTag = document.createElement('span');
+                    pageTag.className = 'text-[10px] font-mono text-slate-400';
+                    pageTag.textContent = `Halaman ${pageNum} dari ${totalPages}`;
+
+                    pageWrap.appendChild(canvas);
+                    pageWrap.appendChild(pageTag);
+                    container.appendChild(pageWrap);
+
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                }
+            } catch (err) {
+                if (activeInlineDocBinary && activeInlineDocBinary.blobUrl) {
+                    container.innerHTML = `<iframe src="${activeInlineDocBinary.blobUrl}#toolbar=1" class="w-full h-[65vh] rounded-2xl border border-slate-300 bg-white"></iframe>`;
+                } else {
+                    container.innerHTML = `<p class="text-xs text-rose-600 text-center py-6">Gagal merender PDF. Gunakan tombol Unduh Langsung di atas.</p>`;
+                }
+            }
+        }
+
+        function adjustInlinePdfZoom(delta) {
+            if (!activeInlineDocBinary || !activeInlineDocBinary.bytes) return;
+            const nextScale = Math.max(0.65, Math.min(2.4, Number((activePdfState.scale + delta).toFixed(2))));
+            renderPdfPagesIntoContainer('inline-pdf-canvas-list', activeInlineDocBinary.bytes, nextScale);
+        }
+
+        function renderXlsxSheetByIndex(sheetIdx) {
+            if (!activeXlsxWorkbook || !window.XLSX) return;
+            const sheetName = activeXlsxWorkbook.SheetNames[sheetIdx];
+            const sheet = activeXlsxWorkbook.Sheets[sheetName];
+            const tableWrap = document.getElementById('inline-xlsx-table-wrap');
+            if (!tableWrap || !sheet) return;
+
+            const htmlTable = window.XLSX.utils.sheet_to_html(sheet, { editable: false });
+            tableWrap.innerHTML = htmlTable.replace('<table', '<table class="xlsx-viewer-table"');
+
+            document.querySelectorAll('.xlsx-sheet-tab').forEach((btn, i) => {
+                btn.className = i === sheetIdx
+                    ? 'xlsx-sheet-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-600 text-white transition shrink-0'
+                    : 'xlsx-sheet-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition shrink-0';
+            });
+        }
+
+        async function renderBinaryIntoInlineBody(bodyEl, fileObj) {
+            const mime = (fileObj.mimeType || '').toLowerCase();
+            const ext = (fileObj.fileName || '').split('.').pop().toLowerCase();
+
+            // 1. PDF -> Render langsung via PDF.js (0% Google Drive UI)
+            if (mime === 'application/pdf' || ext === 'pdf') {
+                activePdfState.doc = null;
+                bodyEl.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 p-2.5 bg-white/95 backdrop-blur-xs rounded-xl border border-slate-200 shadow-xs">
+                            <span id="pdf-page-count-badge" class="text-xs font-semibold text-navy-900 px-2">Memuat halaman PDF...</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="adjustInlinePdfZoom(-0.2)" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold">−</button>
+                                <span id="pdf-zoom-label" class="text-xs font-mono font-semibold text-slate-600 w-12 text-center">125%</span>
+                                <button type="button" onclick="adjustInlinePdfZoom(0.2)" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold">+</button>
+                            </div>
+                        </div>
+                        <div id="inline-pdf-canvas-list" class="space-y-4 py-1 flex flex-col items-center">
+                            <div class="py-10 text-center text-xs text-slate-500">Merender dokumen PDF langsung di halaman...</div>
+                        </div>
+                    </div>
+                `;
+                await renderPdfPagesIntoContainer('inline-pdf-canvas-list', fileObj.bytes, 1.25);
+                return;
+            }
+
+            // 2. Gambar
+            if (mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) {
+                bodyEl.innerHTML = `
+                    <div class="flex flex-col items-center justify-center p-2">
+                        <img src="${fileObj.blobUrl}" alt="${escapeHTML(fileObj.fileName)}" class="max-w-full max-h-[68vh] rounded-2xl shadow-md border border-slate-200 bg-white">
+                    </div>
+                `;
+                return;
+            }
+
+            // 3. Word (.docx) via Mammoth.js
+            if (ext === 'docx' || mime.includes('wordprocessingml')) {
+                if (window.mammoth) {
+                    const result = await window.mammoth.convertToHtml({ arrayBuffer: fileObj.arrayBuffer.slice(0) });
+                    bodyEl.innerHTML = `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs docx-viewer-content text-sm text-slate-800">
+                            ${result.value || '<p class="text-slate-400">Dokumen kosong.</p>'}
+                        </div>
+                    `;
+                    return;
+                }
+            }
+
+            // 4. Excel / Spreadsheet (.xlsx, .xls, .csv) via SheetJS
+            if (['xlsx', 'xls', 'csv'].includes(ext) || mime.includes('spreadsheetml') || mime === 'application/vnd.ms-excel' || mime === 'text/csv') {
+                if (window.XLSX) {
+                    activeXlsxWorkbook = window.XLSX.read(fileObj.bytes.slice(), { type: 'array' });
+                    const names = activeXlsxWorkbook.SheetNames || [];
+                    bodyEl.innerHTML = `
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                ${names.map((n, i) => `
+                                    <button type="button" onclick="renderXlsxSheetByIndex(${i})" class="xlsx-sheet-tab px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0">${escapeHTML(n)}</button>
+                                `).join('')}
+                            </div>
+                            <div id="inline-xlsx-table-wrap" class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs max-h-[62vh]"></div>
+                        </div>
+                    `;
+                    if (names.length > 0) renderXlsxSheetByIndex(0);
+                    return;
+                }
+            }
+
+            // 5. Teks / Kode / JSON / Markdown
+            if (mime.startsWith('text/') || mime === 'application/json' || ['txt', 'md', 'json', 'js', 'html', 'css', 'xml', 'log', 'py'].includes(ext)) {
+                const text = new TextDecoder('utf-8').decode(fileObj.bytes);
+                bodyEl.innerHTML = `
+                    <div class="space-y-2.5">
+                        <div class="flex justify-end">
+                            <button type="button" onclick="copyTextToClipboard(document.getElementById('inline-text-pre').textContent, 'Teks dokumen disalin!')"
+                                class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Salin Teks</span>
+                            </button>
+                        </div>
+                        <pre id="inline-text-pre" class="whitespace-pre-wrap font-mono text-xs leading-relaxed bg-white border border-slate-200 rounded-2xl p-4 text-slate-800">${escapeHTML(text)}</pre>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            // 6. Audio / Video
+            if (mime.startsWith('video/') || ['mp4', 'webm', 'ogg'].includes(ext)) {
+                bodyEl.innerHTML = `<video controls src="${fileObj.blobUrl}" class="w-full max-h-[65vh] rounded-2xl bg-black mx-auto"></video>`;
+                return;
+            }
+            if (mime.startsWith('audio/') || ['mp3', 'wav', 'm4a'].includes(ext)) {
+                bodyEl.innerHTML = `
+                    <div class="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
+                        <i data-lucide="music" class="w-10 h-10 text-teal-600 mx-auto"></i>
+                        <p class="text-sm font-bold text-navy-900">${escapeHTML(fileObj.fileName)}</p>
+                        <audio controls src="${fileObj.blobUrl}" class="w-full max-w-md mx-auto"></audio>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            // 7. Format Biner Lainnya (PPTX, ZIP, dll.) — Tetap di halaman, tanpa membuka Drive
+            bodyEl.innerHTML = `
+                <div class="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
+                    <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
+                        <i data-lucide="file-archive" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-sm font-bold text-navy-900">${escapeHTML(fileObj.fileName)}</p>
+                    <p class="text-xs text-slate-500 max-w-md mx-auto">Format file (<strong>.${escapeHTML(ext || 'bin')}</strong> • ${escapeHTML(fileObj.fileSize)}) siap diunduh langsung ke perangkat Anda tanpa membuka halaman Google Drive.</p>
+                    <button type="button" onclick="downloadActiveInlineDoc()" class="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-sm transition">
+                        <i data-lucide="download" class="w-4 h-4"></i><span>Unduh File Langsung</span>
+                    </button>
+                </div>
+            `;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        async function openInlineDocumentViewer(id) {
+            const item = findLibraryItemById(id);
+            if (!item) return;
+
+            activePdfState.renderToken++;
+            activePdfState.doc = null;
+            activeInlineDocItem = item;
+            activeInlineDocBinary = null;
+            activeXlsxWorkbook = null;
+
+            const panel = document.getElementById('inline-doc-viewer');
+            const badge = document.getElementById('inline-viewer-badge');
+            const titleEl = document.getElementById('inline-viewer-title');
+            const metaEl = document.getElementById('inline-viewer-meta');
+            const dlBtn = document.getElementById('inline-viewer-download-btn');
+            const body = document.getElementById('inline-viewer-body');
+
+            badge.textContent = item.category || 'Dokumen';
+            titleEl.textContent = item.title;
+            metaEl.textContent = item.fileName
+                ? `${item.fileName} • ${item.fileSize || '-'} • ${item.createdAt || ''}`
+                : `${item.category || 'Pustaka'} • ${item.createdAt || ''}`;
+
+            const canDownload = item.type === 'gdrive' || item.type === 'file' || item.type === 'note';
+            dlBtn.classList.toggle('hidden', !canDownload);
+            dlBtn.classList.toggle('flex', canDownload);
+
+            panel.classList.remove('hidden');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            if (item.type === 'gdrive') {
+                body.innerHTML = `
+                    <div class="py-12 text-center space-y-2.5">
+                        <i data-lucide="loader-2" class="w-8 h-8 text-teal-600 animate-spin mx-auto"></i>
+                        <p class="text-sm font-bold text-navy-900">Memuat data langsung ke halaman...</p>
+                        <p class="text-xs text-slate-500">Mengambil file secara privat tanpa membuka Google Drive.</p>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+
+                try {
+                    const fileObj = await fetchPrivateDriveFile(item);
+                    if (activeInlineDocItem?.id !== item.id) return;
+                    activeInlineDocBinary = fileObj;
+                    await renderBinaryIntoInlineBody(body, fileObj);
+                } catch (err) {
+                    if (err && err.isScriptOutdated) {
+                        body.innerHTML = `
+                            <div class="p-6 bg-amber-50 border border-amber-200 rounded-2xl space-y-3 text-center max-w-lg mx-auto">
+                                <i data-lucide="alert-triangle" class="w-8 h-8 text-amber-600 mx-auto"></i>
+                                <h4 class="text-sm font-bold text-amber-900">Perlu Pembaruan Google Apps Script ke Versi 2 (Mode Privat)</h4>
+                                <p class="text-xs text-amber-800 leading-relaxed">
+                                    Agar file tampil langsung di halaman tanpa membuka Google Drive, Admin cukup menyalin ulang <strong>Kode Apps Script v2</strong> di menu <em>Pengaturan Google Drive</em> lalu pilih <strong>Deploy → Manage deployments → Edit → New version → Deploy</strong>.
+                                </p>
+                                ${isAdminModeActive() ? `
+                                    <button type="button" onclick="openDriveSettingsModal()" class="px-4 py-2 bg-navy-900 hover:bg-teal-700 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5">
+                                        <i data-lucide="cloud-cog" class="w-4 h-4 text-teal-300"></i><span>Buka Pengaturan & Salin Kode v2</span>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        `;
+                    } else {
+                        body.innerHTML = `
+                            <div class="p-6 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-2">
+                                <i data-lucide="alert-circle" class="w-7 h-7 text-rose-600 mx-auto"></i>
+                                <p class="text-xs font-bold text-rose-800">${escapeHTML(err.message || 'Gagal memuat file.')}</p>
+                            </div>
+                        `;
                     }
+                    if (window.lucide) lucide.createIcons();
+                }
+                return;
+            }
+
+            if (item.type === 'note') {
+                body.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex justify-end">
+                            <button type="button" onclick="copyTextToClipboard(document.getElementById('note-inline-pre').textContent, 'Catatan disalin!')" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Salin Teks</span>
+                            </button>
+                        </div>
+                        <pre id="note-inline-pre" class="whitespace-pre-wrap font-mono text-xs leading-relaxed bg-white border border-slate-200 rounded-2xl p-4 text-slate-800">${escapeHTML(item.content || '')}</pre>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            if (item.type === 'file' && item.fileData) {
+                const base64 = String(item.fileData).includes(',') ? String(item.fileData).split(',')[1] : '';
+                if (base64) {
+                    const bytes = base64ToUint8Array(base64);
+                    const mimeType = item.mimeType || 'application/octet-stream';
+                    const blob = new Blob([bytes], { type: mimeType });
+                    const blobUrl = URL.createObjectURL(blob);
+                    activeInlineDocBinary = {
+                        bytes, arrayBuffer: bytes.buffer, blob, blobUrl,
+                        mimeType, fileName: item.fileName || item.title, fileSize: item.fileSize || formatFileSize(bytes.length)
+                    };
+                    await renderBinaryIntoInlineBody(body, activeInlineDocBinary);
                 }
             }
         }
@@ -2523,6 +2845,224 @@ Jurnal        : {{Nama Jurnal}}
                 if (profile.descriptors.length > 3) profile.descriptors = profile.descriptors.slice(0, 3);
             }
             saveToStorage(STORAGE_KEYS.FACE_PROFILES, faceProfiles);
+        }
+
+        function computeEuclideanDistance(descA, descB) {
+            if (!descA || !descB || descA.length !== descB.length) return 1;
+            let sum = 0;
+            for (let i = 0; i < descA.length; i++) {
+                const diff = descA[i] - descB[i];
+                sum += diff * diff;
+            }
+            return Math.sqrt(sum);
+        }
+
+        function findBestFaceMatch(descriptor) {
+            if (!descriptor || !faceProfiles.length) return null;
+            let bestProfile = null;
+            let bestDist = Infinity;
+
+            for (const profile of faceProfiles) {
+                const samples = Array.isArray(profile.descriptors) ? profile.descriptors : [];
+                for (const sample of samples) {
+                    const dist = computeEuclideanDistance(descriptor, sample);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        bestProfile = profile;
+                    }
+                }
+            }
+
+            if (bestProfile && bestDist <= FACE_MATCH_DISTANCE_THRESHOLD) {
+                return { profile: bestProfile, distance: bestDist };
+            }
+            return null;
+        }
+
+        function estimateVideoBrightness(videoEl) {
+            try {
+                const c = document.createElement('canvas');
+                c.width = 48;
+                c.height = 36;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(videoEl, 0, 0, 48, 36);
+                const data = ctx.getImageData(0, 0, 48, 36).data;
+                let total = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                    total += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                }
+                return total / (48 * 36);
+            } catch (err) {
+                return 120;
+            }
+        }
+
+        function evaluateFullFaceDetection(detections, videoEl) {
+            const vw = videoEl.videoWidth || 640;
+            const vh = videoEl.videoHeight || 480;
+
+            if (!detections || detections.length === 0) {
+                return {
+                    valid: false,
+                    reason: 'Wajah tidak terdeteksi. Hadapkan wajah penuh ke kamera.',
+                    score: 0, faceCount: 0, fullInFrame: false, goodPose: false, box: null, landmarks: null
+                };
+            }
+            if (detections.length > 1) {
+                return {
+                    valid: false,
+                    reason: `Terdeteksi ${detections.length} wajah. Pastikan hanya 1 wajah di depan kamera.`,
+                    score: 0, faceCount: detections.length, fullInFrame: false, goodPose: false, box: null, landmarks: null
+                };
+            }
+
+            const det = detections[0];
+            const box = det.detection.box;
+            const score = det.detection.score || 0;
+            const lm = det.landmarks;
+
+            const marginX = vw * 0.015;
+            const marginY = vh * 0.015;
+            const insideFrame =
+                box.x >= marginX &&
+                box.y >= marginY &&
+                (box.x + box.width) <= (vw - marginX) &&
+                (box.y + box.height) <= (vh - marginY);
+
+            const widthRatio = box.width / vw;
+            const heightRatio = box.height / vh;
+
+            if (!insideFrame) {
+                return {
+                    valid: false,
+                    reason: 'Sebagian wajah terpotong tepi layar. Geser wajah ke tengah kamera.',
+                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks: lm
+                };
+            }
+            if (widthRatio < 0.13 || heightRatio < 0.16) {
+                return {
+                    valid: false,
+                    reason: 'Wajah terlalu jauh. Dekatkan sedikit wajah Anda ke kamera.',
+                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks: lm
+                };
+            }
+            if (widthRatio > 0.88 || heightRatio > 0.92) {
+                return {
+                    valid: false,
+                    reason: 'Wajah terlalu dekat. Mundurkan sedikit agar wajah terlihat utuh.',
+                    score, faceCount: 1, fullInFrame: false, goodPose: false, box, landmarks: lm
+                };
+            }
+
+            const brightness = estimateVideoBrightness(videoEl);
+            if (brightness < 24) {
+                return {
+                    valid: false,
+                    reason: 'Pencahayaan terlalu gelap. Cari tempat lebih terang.',
+                    score, faceCount: 1, fullInFrame: true, goodPose: false, box, landmarks: lm
+                };
+            }
+
+            let goodPose = true;
+            if (lm && typeof lm.getLeftEye === 'function') {
+                const leftEye = lm.getLeftEye();
+                const rightEye = lm.getRightEye();
+                const nose = lm.getNose();
+                const avgPt = (pts) => pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
+                const le = avgPt(leftEye);
+                const re = avgPt(rightEye);
+                const n = nose[3] || avgPt(nose);
+                const eyeDx = Math.max(1, Math.abs(re.x - le.x));
+                const eyeTiltRatio = Math.abs(re.y - le.y) / eyeDx;
+                const eyeMidX = (le.x + re.x) / 2;
+                const yawRatio = Math.abs(n.x - eyeMidX) / eyeDx;
+
+                if (eyeTiltRatio > 0.34) {
+                    goodPose = false;
+                    return {
+                        valid: false,
+                        reason: 'Kepala terlalu miring. Luruskan posisi wajah Anda.',
+                        score, faceCount: 1, fullInFrame: true, goodPose: false, box, landmarks: lm
+                    };
+                }
+                if (yawRatio > 0.42) {
+                    goodPose = false;
+                    return {
+                        valid: false,
+                        reason: 'Wajah terlalu menyamping. Hadap lurus ke depan kamera.',
+                        score, faceCount: 1, fullInFrame: true, goodPose: false, box, landmarks: lm
+                    };
+                }
+            }
+
+            return {
+                valid: true,
+                reason: `1 Wajah Utuh Terverifikasi (${Math.round(score * 100)}%)`,
+                score,
+                faceCount: 1,
+                fullInFrame: true,
+                goodPose,
+                box,
+                landmarks: lm
+            };
+        }
+
+        function drawFaceOverlay(videoEl, evalRes) {
+            const canvas = document.getElementById('face-overlay-canvas');
+            if (!canvas || !videoEl || !videoEl.videoWidth) return;
+
+            const vw = videoEl.videoWidth;
+            const vh = videoEl.videoHeight;
+            if (canvas.width !== vw || canvas.height !== vh) {
+                canvas.width = vw;
+                canvas.height = vh;
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, vw, vh);
+
+            // Panduan oval lembut di tengah kamera
+            ctx.save();
+            ctx.strokeStyle = evalRes.valid ? 'rgba(16, 185, 129, 0.8)' : 'rgba(248, 250, 252, 0.35)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.ellipse(vw / 2, vh / 2, vw * 0.24, vh * 0.37, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            if (!evalRes.box) return;
+            const { x, y, width, height } = evalRes.box;
+            const color = evalRes.valid ? '#10b981' : '#f43f5e';
+            const corner = Math.min(width, height) * 0.22;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            const drawCorner = (cx, cy, dx, dy) => {
+                ctx.beginPath();
+                ctx.moveTo(cx + dx * corner, cy);
+                ctx.lineTo(cx, cy);
+                ctx.lineTo(cx, cy + dy * corner);
+                ctx.stroke();
+            };
+            drawCorner(x, y, 1, 1);
+            drawCorner(x + width, y, -1, 1);
+            drawCorner(x, y + height, 1, -1);
+            drawCorner(x + width, y + height, -1, -1);
+
+            if (evalRes.landmarks && Array.isArray(evalRes.landmarks.positions)) {
+                ctx.fillStyle = evalRes.valid ? 'rgba(94, 234, 212, 0.9)' : 'rgba(251, 113, 133, 0.85)';
+                const keyIdx = [36, 39, 42, 45, 30, 48, 54, 8];
+                for (const i of keyIdx) {
+                    const pt = evalRes.landmarks.positions[i];
+                    if (!pt) continue;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
         }
 
         async function extractDescriptorFromVideo(videoEl) {
@@ -3082,6 +3622,8 @@ Jurnal        : {{Nama Jurnal}}
         function logoutSession() {
             activeSession = null;
             adminModeUnlocked = false;
+            clearDriveBlobCache();
+            closeInlineDocumentViewer();
             try { sessionStorage.removeItem(ADMIN_CONFIG.SESSION_STORAGE_KEY); } catch (err) {}
             justLoggedOut = true;
             manualLoginOverride = false;
@@ -3394,57 +3936,100 @@ Jurnal        : {{Nama Jurnal}}
             libraryItems.unshift({
                 id: `lib-${Date.now()}`,
                 title: `${title} (${new Date().toLocaleDateString('id-ID')})`,
-                category: 'Tugas & Laporan',
+                category: 'Medical Report',
                 type: 'note',
                 tags: 'Hasil Generator',
                 favorite: false,
                 content: out.value,
+                createdMs: Date.now(),
                 createdAt: formatWitaDateTime()
             });
             saveToStorage(STORAGE_KEYS.LIBRARY, libraryItems);
             refreshAllViews();
-            showToast('Hasil generator disimpan ke Pustaka Digital!', 'success');
+            showToast('Hasil generator disimpan ke folder Medical Report!', 'success');
         }
 
         function exportGeneratorsJSON() {
-            const filename = `baronauts7-generators-backup-${new Date().toISOString().slice(0, 10)}.json`;
-            triggerDownload(filename, JSON.stringify(generators, null, 2), 'application/json');
-            showToast('File backup generator (.json) diunduh.', 'success');
+            const payload = JSON.stringify(generators, null, 2);
+            triggerDownload(`baronauts7-generators-backup-${new Date().toISOString().slice(0, 10)}.json`, payload, 'application/json;charset=utf-8');
+            showToast('Backup semua generator (.json) berhasil diunduh.', 'success');
         }
 
         function importGeneratorsJSON(event) {
-            if (!requireAdminAccess('mengimpor generator')) {
-                event.target.value = '';
+            if (!requireAdminAccess('mengimpor backup generator')) {
+                if (event && event.target) event.target.value = '';
                 return;
             }
-            const file = event.target.files?.[0];
-            event.target.value = '';
+            const file = event?.target?.files?.[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = () => {
                 try {
                     const imported = JSON.parse(String(reader.result || '[]'));
-                    if (!Array.isArray(imported)) throw new Error('Format JSON harus berupa daftar generator.');
-                    const validItems = imported.filter((x) => x && x.title && x.type);
-                    const existingIds = new Set(generators.map((g) => g.id));
+                    if (!Array.isArray(imported)) throw new Error('Format JSON tidak valid.');
                     let added = 0;
-                    for (const item of validItems) {
-                        const newId = existingIds.has(item.id) ? `gen-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` : (item.id || `gen-${Date.now()}`);
-                        generators.unshift({ ...item, id: newId });
-                        existingIds.add(newId);
+                    for (const item of imported) {
+                        if (!item || !item.title || !item.content) continue;
+                        const exists = generators.some((g) => g.id === item.id);
+                        generators.unshift({
+                            id: exists ? `gen-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` : (item.id || `gen-${Date.now()}`),
+                            title: String(item.title),
+                            category: String(item.category || 'Umum'),
+                            desc: String(item.desc || ''),
+                            type: ['template', 'custom_code', 'external_link'].includes(item.type) ? item.type : 'template',
+                            content: String(item.content)
+                        });
                         added++;
                     }
-                    saveToStorage(STORAGE_KEYS.GENERATORS, generators);
-                    refreshAllViews();
-                    showToast(`${added} generator berhasil diimpor!`, 'success');
+                    if (added === 0) {
+                        showToast('Tidak ada generator valid di dalam file JSON.', 'error');
+                    } else {
+                        saveToStorage(STORAGE_KEYS.GENERATORS, generators);
+                        refreshAllViews();
+                        showToast(`${added} generator berhasil diimpor!`, 'success');
+                    }
                 } catch (err) {
-                    showToast('File backup JSON tidak valid.', 'error');
+                    showToast('Gagal mengimpor file JSON. Pastikan format backup valid.', 'error');
+                } finally {
+                    if (event && event.target) event.target.value = '';
                 }
             };
             reader.readAsText(file);
         }
 
-        // ==================== TAB 2: PUSTAKA DIGITAL ====================
+        // ==================== TAB 2: PUSTAKA DIGITAL (FOLDER & SORTING) ====================
+        function normalizeLibraryCategory(rawCat) {
+            const val = String(rawCat || '').trim().toLowerCase();
+            const found = LIBRARY_CATEGORIES.find((c) => c.name.toLowerCase() === val);
+            return found ? found.name : 'Lain-lain';
+        }
+
+        function getCategoryMeta(catName) {
+            const norm = normalizeLibraryCategory(catName);
+            return LIBRARY_CATEGORIES.find((c) => c.name === norm) || LIBRARY_CATEGORIES[LIBRARY_CATEGORIES.length - 1];
+        }
+
+        function getItemTimestampMs(item) {
+            if (!item) return 0;
+            if (typeof item.createdMs === 'number' && Number.isFinite(item.createdMs)) return item.createdMs;
+            const idMatch = String(item.id || '').match(/(\d{12,13})/);
+            if (idMatch) return parseInt(idMatch[1], 10);
+            const parsed = Date.parse(item.createdAt || '');
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+
+        function sortLibraryItems(items, sortMode = 'newest') {
+            const list = [...items];
+            if (sortMode === 'az') {
+                list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+            } else if (sortMode === 'za') {
+                list.sort((a, b) => String(b.title || '').localeCompare(String(a.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+            } else {
+                list.sort((a, b) => getItemTimestampMs(b) - getItemTimestampMs(a));
+            }
+            return list;
+        }
+
         function getAllLibraryItems() {
             return [...gdriveItems, ...libraryItems];
         }
@@ -3476,8 +4061,168 @@ Jurnal        : {{Nama Jurnal}}
             if (!requireAdminAccess('menambah atau mengunggah file ke Pustaka Digital')) return;
             document.getElementById('library-form').reset();
             document.getElementById('lib-type').value = isGoogleDriveConnected() ? 'gdrive' : 'note';
+            const activeCat = document.getElementById('lib-filter-cat')?.value || 'all';
+            if (activeCat !== 'all') {
+                document.getElementById('lib-category').value = normalizeLibraryCategory(activeCat);
+            }
             toggleLibraryTypeFields();
             openModal('modal-library-form');
+        }
+
+        function handleLibraryCategoryChange() {
+            const cat = document.getElementById('lib-filter-cat')?.value || 'all';
+            const quickCat = document.getElementById('quick-upload-category');
+            if (quickCat && cat !== 'all') {
+                quickCat.value = normalizeLibraryCategory(cat);
+            }
+            renderLibrary();
+        }
+
+        function openLibraryFolder(catName) {
+            const filterEl = document.getElementById('lib-filter-cat');
+            if (filterEl) filterEl.value = normalizeLibraryCategory(catName);
+            const quickCat = document.getElementById('quick-upload-category');
+            if (quickCat) quickCat.value = normalizeLibraryCategory(catName);
+            renderLibrary();
+        }
+
+        function backToAllFolders() {
+            const filterEl = document.getElementById('lib-filter-cat');
+            if (filterEl) filterEl.value = 'all';
+            libraryViewMode = 'folders';
+            renderLibrary();
+        }
+
+        function setLibraryViewMode(mode) {
+            libraryViewMode = mode === 'files' ? 'files' : 'folders';
+            renderLibrary();
+        }
+
+        function toggleLibraryFavFilter() {
+            libraryOnlyFavorites = !libraryOnlyFavorites;
+            renderLibrary();
+        }
+
+        function syncLibraryToolbarUI(activeCat, isFolderGridShown) {
+            const toggleGroup = document.getElementById('lib-view-toggle-group');
+            const btnFolders = document.getElementById('btn-view-folders');
+            const btnFiles = document.getElementById('btn-view-files');
+            const favBtn = document.getElementById('btn-lib-fav-only');
+            const breadcrumb = document.getElementById('lib-folder-breadcrumb');
+
+            if (toggleGroup) {
+                toggleGroup.classList.toggle('hidden', activeCat !== 'all');
+                toggleGroup.classList.toggle('inline-flex', activeCat === 'all');
+            }
+            if (btnFolders && btnFiles) {
+                const folderActive = libraryViewMode === 'folders';
+                btnFolders.className = folderActive
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-white text-navy-900 shadow-xs'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-500 hover:text-navy-900';
+                btnFiles.className = !folderActive
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition bg-white text-navy-900 shadow-xs'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-500 hover:text-navy-900';
+            }
+            if (favBtn) {
+                favBtn.className = libraryOnlyFavorites
+                    ? 'px-3 py-2 rounded-xl text-xs font-bold border border-amber-300 bg-amber-50 text-amber-700 flex items-center gap-1.5 transition'
+                    : 'px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 flex items-center gap-1.5 transition';
+            }
+            if (breadcrumb) {
+                breadcrumb.classList.toggle('hidden', activeCat === 'all' || isFolderGridShown);
+            }
+        }
+
+        function buildLibraryItemCardHTML(item, isAdmin) {
+            const badgeMeta = {
+                gdrive: { label: 'Cloud Privat', icon: 'cloud', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                note: { label: 'Catatan', icon: 'file-text', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
+                link: { label: 'Tautan', icon: 'link', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+                file: { label: 'File Lokal', icon: 'hard-drive', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+            };
+            const meta = badgeMeta[item.type] || badgeMeta.file;
+            const catMeta = getCategoryMeta(item.category);
+            const isDrive = item.type === 'gdrive';
+
+            let actionButtons = '';
+            if (isDrive) {
+                actionButtons = `
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="openInlineDocumentViewer('${escapeHTML(item.id)}')" class="py-2 px-3 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="eye" class="w-3.5 h-3.5 text-teal-300"></i><span>Tampilkan</span>
+                        </button>
+                        <button type="button" onclick="downloadDriveFileInApp('${escapeHTML(item.id)}', this)" class="py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Unduh</span>
+                        </button>
+                    </div>
+                `;
+            } else if (item.type === 'link') {
+                actionButtons = `
+                    <a href="${escapeHTML(item.url || '#')}" target="_blank" rel="noopener noreferrer" class="w-full py-2 px-3 bg-navy-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i><span>Buka Tautan</span>
+                    </a>
+                `;
+            } else if (item.type === 'file') {
+                actionButtons = `
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="openInlineDocumentViewer('${escapeHTML(item.id)}')" class="py-2 px-3 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="eye" class="w-3.5 h-3.5 text-teal-300"></i><span>Tampilkan</span>
+                        </button>
+                        <a href="${escapeHTML(item.fileData || '#')}" download="${escapeHTML(item.fileName || 'dokumen')}" class="py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Unduh</span>
+                        </a>
+                    </div>
+                `;
+            } else {
+                actionButtons = `
+                    <button type="button" onclick="openInlineDocumentViewer('${escapeHTML(item.id)}')" class="w-full py-2 px-3 bg-navy-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>Baca di Halaman</span>
+                    </button>
+                `;
+            }
+
+            return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-teal-300 transition flex flex-col justify-between gap-4">
+                    <div class="space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${meta.cls}">
+                                    <i data-lucide="${meta.icon}" class="w-3 h-3"></i>
+                                    ${meta.label}
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full border ${catMeta.badgeCls}">
+                                    <i data-lucide="${catMeta.icon}" class="w-3 h-3"></i>
+                                    ${escapeHTML(catMeta.name)}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                ${isAdmin ? `
+                                    <button onclick="toggleLibraryFavorite('${escapeHTML(item.id)}')" title="Favorit" class="p-1.5 rounded-lg transition ${item.favorite ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:bg-slate-100'}">
+                                        <i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400' : ''}"></i>
+                                    </button>
+                                    <button onclick="requestDeleteLibraryItem('${escapeHTML(item.id)}')" title="Hapus" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                ` : (item.favorite ? `
+                                    <span title="Favorit Admin" class="p-1.5 text-amber-500">
+                                        <i data-lucide="star" class="w-4 h-4 fill-amber-400"></i>
+                                    </span>
+                                ` : '')}
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-navy-900 text-sm leading-snug line-clamp-2">${escapeHTML(item.title)}</h3>
+                            <p class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+                                <i data-lucide="calendar" class="w-3 h-3"></i>
+                                <span>${escapeHTML(item.createdAt || 'Tanpa tanggal')}</span>
+                            </p>
+                        </div>
+                        ${item.fileName ? `<p class="text-[11px] font-mono text-slate-500 truncate">${escapeHTML(item.fileName)} (${escapeHTML(item.fileSize || '-')})</p>` : ''}
+                        ${item.tags ? `<p class="text-[11px] text-slate-500 truncate">Tag: ${escapeHTML(item.tags)}</p>` : ''}
+                    </div>
+                    ${actionButtons}
+                </div>
+            `;
         }
 
         function renderLibrary() {
@@ -3486,178 +4231,151 @@ Jurnal        : {{Nama Jurnal}}
 
             const query = (document.getElementById('lib-search')?.value || '').trim().toLowerCase();
             const cat = document.getElementById('lib-filter-cat')?.value || 'all';
+            const sortMode = document.getElementById('lib-sort')?.value || 'newest';
             const allItems = getAllLibraryItems();
+            const isAdmin = isAdminModeActive();
 
+            // Tampilkan dalam bentuk Folder rapi saat memilih "Semua File" dalam mode Folder (tanpa pencarian aktif)
+            const showFolderGrid = cat === 'all' && libraryViewMode === 'folders' && !query && !libraryOnlyFavorites;
+            syncLibraryToolbarUI(cat, showFolderGrid);
+
+            if (showFolderGrid) {
+                const foldersData = LIBRARY_CATEGORIES.map((catObj, defaultIndex) => {
+                    const folderItems = allItems.filter((item) => normalizeLibraryCategory(item.category) === catObj.name);
+                    const sortedInside = sortLibraryItems(folderItems, sortMode);
+                    const latestMs = folderItems.reduce((max, it) => Math.max(max, getItemTimestampMs(it)), 0);
+                    const latestLabel = folderItems.length > 0
+                        ? (sortLibraryItems(folderItems, 'newest')[0]?.createdAt || '')
+                        : '';
+                    return {
+                        ...catObj,
+                        defaultIndex,
+                        items: sortedInside,
+                        count: folderItems.length,
+                        latestMs,
+                        latestLabel
+                    };
+                });
+
+                if (sortMode === 'az') {
+                    foldersData.sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
+                } else if (sortMode === 'za') {
+                    foldersData.sort((a, b) => b.name.localeCompare(a.name, 'id', { sensitivity: 'base' }));
+                } else {
+                    foldersData.sort((a, b) => {
+                        if (b.latestMs !== a.latestMs) return b.latestMs - a.latestMs;
+                        return a.defaultIndex - b.defaultIndex;
+                    });
+                }
+
+                grid.innerHTML = foldersData.map((folder) => {
+                    const previewList = folder.items.slice(0, 2);
+                    const previewHTML = previewList.length > 0
+                        ? `
+                            <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                                ${previewList.map((it) => `
+                                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                                        <span class="truncate flex items-center gap-1.5">
+                                            <i data-lucide="file-text" class="w-3 h-3 text-slate-400 shrink-0"></i>
+                                            <span class="truncate font-medium">${escapeHTML(it.title)}</span>
+                                        </span>
+                                        <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHTML(it.fileSize || (it.type === 'note' ? 'Teks' : ''))}</span>
+                                    </div>
+                                `).join('')}
+                                ${folder.count > 2 ? `<p class="text-[10px] font-semibold text-teal-600">+${folder.count - 2} file lainnya...</p>` : ''}
+                            </div>
+                        `
+                        : `
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 italic">
+                                Belum ada file di folder ini
+                            </div>
+                        `;
+
+                    return `
+                        <button type="button" onclick="openLibraryFolder('${escapeHTML(folder.name)}')"
+                            class="group text-left w-full relative pt-3 focus:outline-none">
+                            <!-- Folder Tab Top -->
+                            <div class="w-24 h-4 rounded-t-xl ${folder.tabBg} opacity-85 group-hover:opacity-100 transition ml-3"></div>
+                            <!-- Folder Body -->
+                            <div class="bg-white rounded-2xl rounded-tl-lg border border-slate-200 group-hover:border-teal-400 p-5 shadow-sm group-hover:shadow-md transition-all flex flex-col justify-between gap-3.5">
+                                <div class="space-y-2.5">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="w-11 h-11 rounded-2xl border ${folder.iconBg} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                            <i data-lucide="${folder.icon}" class="w-5 h-5"></i>
+                                        </div>
+                                        <span class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full border ${folder.count > 0 ? folder.badgeCls : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                                            ${folder.count} File
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-extrabold text-navy-900 text-base group-hover:text-teal-700 transition flex items-center justify-between gap-2">
+                                            <span class="truncate">${escapeHTML(folder.name)}</span>
+                                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 group-hover:text-teal-600 group-hover:translate-x-0.5 transition shrink-0"></i>
+                                        </h3>
+                                        <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">${escapeHTML(folder.desc)}</p>
+                                    </div>
+                                </div>
+
+                                ${previewHTML}
+
+                                <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+                                    <span class="truncate">${folder.latestLabel ? `Terbaru: ${escapeHTML(folder.latestLabel)}` : 'Siap diisi dokumen'}</span>
+                                    <span class="font-bold text-teal-600 opacity-0 group-hover:opacity-100 transition shrink-0">Buka Folder</span>
+                                </div>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            // Filter item berdasarkan kategori aktif, favorit, dan pencarian
             const filtered = allItems.filter((item) => {
-                let matchCat = true;
-                if (cat === 'gdrive') matchCat = item.type === 'gdrive';
-                else if (cat === 'favorite') matchCat = Boolean(item.favorite);
-                else if (cat !== 'all') matchCat = item.category === cat;
-
-                const haystack = `${item.title} ${item.category} ${item.tags || ''} ${item.fileName || ''} ${item.content || ''}`.toLowerCase();
-                return matchCat && (!query || haystack.includes(query));
+                const itemNormCat = normalizeLibraryCategory(item.category);
+                const matchCat = cat === 'all' || itemNormCat === cat;
+                const matchFav = !libraryOnlyFavorites || Boolean(item.favorite);
+                const haystack = `${item.title} ${itemNormCat} ${item.tags || ''} ${item.fileName || ''} ${item.content || ''}`.toLowerCase();
+                return matchCat && matchFav && (!query || haystack.includes(query));
             });
 
-            if (filtered.length === 0) {
+            const sorted = sortLibraryItems(filtered, sortMode);
+
+            // Perbarui label breadcrumb folder jika sedang berada di dalam kategori spesifik
+            if (cat !== 'all') {
+                const catMeta = getCategoryMeta(cat);
+                const nameEl = document.getElementById('lib-breadcrumb-folder-name');
+                const countEl = document.getElementById('lib-breadcrumb-count');
+                if (nameEl) {
+                    nameEl.innerHTML = `<i data-lucide="${catMeta.icon}" class="w-4 h-4 text-teal-600"></i><span>${escapeHTML(catMeta.name)}</span>`;
+                }
+                if (countEl) countEl.textContent = `${sorted.length} File`;
+            }
+
+            if (sorted.length === 0) {
                 grid.innerHTML = `
-                    <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+                    <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2.5">
                         <i data-lucide="folder-search" class="w-8 h-8 text-slate-300 mx-auto"></i>
-                        <p class="text-sm font-bold text-slate-600">Tidak ada dokumen ditemukan</p>
-                        <p class="text-xs text-slate-400">Ubah filter pencarian atau sinkronkan Google Drive Anda.</p>
+                        <p class="text-sm font-bold text-slate-600">Tidak ada dokumen ditemukan${cat !== 'all' ? ` di folder "${escapeHTML(cat)}"` : ''}</p>
+                        <p class="text-xs text-slate-400">Ubah kata kunci pencarian, pilih folder lain, atau unggah dokumen baru.</p>
+                        ${cat !== 'all' ? `
+                            <button type="button" onclick="backToAllFolders()" class="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 text-xs font-bold rounded-xl transition">
+                                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Kembali ke Semua Folder</span>
+                            </button>
+                        ` : ''}
                     </div>
                 `;
                 if (window.lucide) lucide.createIcons();
                 return;
             }
 
-            const badgeMeta = {
-                gdrive: { label: 'Google Drive', icon: 'cloud', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                note: { label: 'Catatan', icon: 'file-text', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
-                link: { label: 'Tautan', icon: 'link', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-                file: { label: 'File Lokal', icon: 'hard-drive', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
-            };
-
-            const isAdmin = isAdminModeActive();
-            grid.innerHTML = filtered.map((item) => {
-                const meta = badgeMeta[item.type] || badgeMeta.file;
-                const isDrive = item.type === 'gdrive';
-
-                let actionButtons = '';
-                if (isDrive) {
-                    actionButtons = `
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="previewLibraryItem('${escapeHTML(item.id)}')" class="py-2 px-3 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <i data-lucide="eye" class="w-3.5 h-3.5 text-teal-300"></i><span>Pratinjau</span>
-                            </button>
-                            <a href="${escapeHTML(item.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Unduh</span>
-                            </a>
-                        </div>
-                    `;
-                } else if (item.type === 'link') {
-                    actionButtons = `
-                        <a href="${escapeHTML(item.url || '#')}" target="_blank" rel="noopener noreferrer" class="w-full py-2 px-3 bg-navy-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i><span>Buka Tautan</span>
-                        </a>
-                    `;
-                } else if (item.type === 'file') {
-                    actionButtons = `
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="previewLibraryItem('${escapeHTML(item.id)}')" class="py-2 px-3 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <i data-lucide="eye" class="w-3.5 h-3.5 text-teal-300"></i><span>Pratinjau</span>
-                            </button>
-                            <a href="${escapeHTML(item.fileData || '#')}" download="${escapeHTML(item.fileName || 'dokumen')}" class="py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Unduh</span>
-                            </a>
-                        </div>
-                    `;
-                } else {
-                    actionButtons = `
-                        <button onclick="previewLibraryItem('${escapeHTML(item.id)}')" class="w-full py-2 px-3 bg-navy-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                            <i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>Baca Catatan</span>
-                        </button>
-                    `;
-                }
-
-                return `
-                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-teal-300 transition flex flex-col justify-between gap-4">
-                        <div class="space-y-2.5">
-                            <div class="flex items-start justify-between gap-2">
-                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${meta.cls}">
-                                    <i data-lucide="${meta.icon}" class="w-3 h-3"></i>
-                                    ${meta.label}
-                                </span>
-                                <div class="flex items-center gap-1">
-                                    ${isDrive ? `
-                                        <button onclick="copyTextToClipboard('${escapeHTML(item.viewUrl)}', 'Link Google Drive disalin!')" title="Salin Link Drive" class="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition">
-                                            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                    ` : ''}
-                                    ${isAdmin ? `
-                                        <button onclick="toggleLibraryFavorite('${escapeHTML(item.id)}')" title="Favorit" class="p-1.5 rounded-lg transition ${item.favorite ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:bg-slate-100'}">
-                                            <i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400' : ''}"></i>
-                                        </button>
-                                        <button onclick="requestDeleteLibraryItem('${escapeHTML(item.id)}')" title="Hapus" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
-                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                        </button>
-                                    ` : (item.favorite ? `
-                                        <span title="Favorit Admin" class="p-1.5 text-amber-500">
-                                            <i data-lucide="star" class="w-4 h-4 fill-amber-400"></i>
-                                        </span>
-                                    ` : '')}
-                                </div>
-                            </div>
-                            <div>
-                                <h3 class="font-bold text-navy-900 text-sm leading-snug line-clamp-2">${escapeHTML(item.title)}</h3>
-                                <p class="text-[11px] font-semibold text-teal-700 mt-0.5">${escapeHTML(item.category || 'Umum')} • <span class="text-slate-400 font-normal">${escapeHTML(item.createdAt || '')}</span></p>
-                            </div>
-                            ${item.fileName ? `<p class="text-[11px] font-mono text-slate-500 truncate">${escapeHTML(item.fileName)} (${escapeHTML(item.fileSize || '-')})</p>` : ''}
-                            ${item.tags ? `<p class="text-[11px] text-slate-500 truncate">Tag: ${escapeHTML(item.tags)}</p>` : ''}
-                        </div>
-                        ${actionButtons}
-                    </div>
-                `;
-            }).join('');
-
+            grid.innerHTML = sorted.map((item) => buildLibraryItemCardHTML(item, isAdmin)).join('');
             if (window.lucide) lucide.createIcons();
         }
 
         function previewLibraryItem(id) {
-            const item = findLibraryItemById(id);
-            if (!item) return;
-
-            document.getElementById('lib-preview-cat').textContent = item.category || 'Dokumen';
-            document.getElementById('lib-preview-title').textContent = item.title;
-            const body = document.getElementById('lib-preview-body');
-
-            if (item.type === 'gdrive') {
-                body.innerHTML = `
-                    <div class="space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-                            <span class="font-mono text-slate-600 truncate">${escapeHTML(item.fileName || item.title)} (${escapeHTML(item.fileSize || '-')})</span>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <a href="${escapeHTML(item.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg flex items-center gap-1.5">
-                                    <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Unduh File</span>
-                                </a>
-                                <a href="${escapeHTML(item.viewUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold rounded-lg flex items-center gap-1.5">
-                                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i><span>Drive</span>
-                                </a>
-                            </div>
-                        </div>
-                        <iframe src="${escapeHTML(item.previewUrl)}" allow="autoplay" class="w-full h-[65vh] rounded-2xl border border-slate-300 bg-slate-100"></iframe>
-                    </div>
-                `;
-            } else if (item.type === 'note') {
-                body.innerHTML = `
-                    <div class="space-y-3">
-                        <div class="flex justify-end gap-2">
-                            <button onclick="copyTextToClipboard(document.getElementById('note-preview-pre').textContent, 'Catatan disalin!')" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
-                                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Salin Teks</span>
-                            </button>
-                        </div>
-                        <pre id="note-preview-pre" class="whitespace-pre-wrap font-mono text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-2xl p-4 text-slate-800">${escapeHTML(item.content || '')}</pre>
-                    </div>
-                `;
-            } else if (item.type === 'file') {
-                const mime = item.mimeType || '';
-                if (mime.startsWith('image/')) {
-                    body.innerHTML = `<img src="${item.fileData}" alt="${escapeHTML(item.title)}" class="max-w-full max-h-[68vh] mx-auto rounded-2xl border border-slate-200">`;
-                } else if (mime === 'application/pdf') {
-                    body.innerHTML = `<iframe src="${item.fileData}" class="w-full h-[68vh] rounded-2xl border border-slate-200"></iframe>`;
-                } else {
-                    body.innerHTML = `
-                        <div class="p-8 text-center space-y-3">
-                            <i data-lucide="file" class="w-10 h-10 text-teal-600 mx-auto"></i>
-                            <p class="text-sm font-bold text-navy-900">${escapeHTML(item.fileName || item.title)}</p>
-                            <p class="text-xs text-slate-500">Format file ini siap diunduh langsung ke perangkat Anda.</p>
-                            <a href="${item.fileData}" download="${escapeHTML(item.fileName || 'file')}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl">
-                                <i data-lucide="download" class="w-4 h-4"></i><span>Unduh Sekarang</span>
-                            </a>
-                        </div>
-                    `;
-                }
-            }
-            openModal('modal-library-preview');
+            openInlineDocumentViewer(id);
         }
 
         async function toggleLibraryFavorite(id) {
@@ -4052,12 +4770,13 @@ Jurnal        : {{Nama Jurnal}}
                     return;
                 }
                 libraryItems.unshift({
-                    id: `lib-${Date.now()}`, title, category, type: 'note', tags, favorite: false, content, createdAt: formatWitaDateTime()
+                    id: `lib-${Date.now()}`, title, category: normalizeLibraryCategory(category), type: 'note', tags, favorite: false, content,
+                    createdMs: Date.now(), createdAt: formatWitaDateTime()
                 });
                 saveToStorage(STORAGE_KEYS.LIBRARY, libraryItems);
                 closeModal('modal-library-form');
                 refreshAllViews();
-                showToast('Catatan disimpan ke Pustaka Digital!', 'success');
+                showToast(`Catatan disimpan ke folder "${normalizeLibraryCategory(category)}"!`, 'success');
             } else if (type === 'link') {
                 const url = document.getElementById('lib-link-url').value.trim();
                 if (!url) {
@@ -4065,12 +4784,13 @@ Jurnal        : {{Nama Jurnal}}
                     return;
                 }
                 libraryItems.unshift({
-                    id: `lib-${Date.now()}`, title, category, type: 'link', tags, favorite: false, url, createdAt: formatWitaDateTime()
+                    id: `lib-${Date.now()}`, title, category: normalizeLibraryCategory(category), type: 'link', tags, favorite: false, url,
+                    createdMs: Date.now(), createdAt: formatWitaDateTime()
                 });
                 saveToStorage(STORAGE_KEYS.LIBRARY, libraryItems);
                 closeModal('modal-library-form');
                 refreshAllViews();
-                showToast('Tautan disimpan ke Pustaka Digital!', 'success');
+                showToast(`Tautan disimpan ke folder "${normalizeLibraryCategory(category)}"!`, 'success');
             } else if (type === 'file') {
                 const file = document.getElementById('lib-file-input').files?.[0];
                 if (!file) {
@@ -4085,14 +4805,14 @@ Jurnal        : {{Nama Jurnal}}
                 reader.onload = () => {
                     libraryItems.unshift({
                         id: `lib-${Date.now()}`,
-                        title, category, type: 'file', tags, favorite: false,
+                        title, category: normalizeLibraryCategory(category), type: 'file', tags, favorite: false,
                         fileName: file.name, mimeType: file.type, fileSize: formatFileSize(file.size),
-                        fileData: reader.result, createdAt: formatWitaDateTime()
+                        fileData: reader.result, createdMs: Date.now(), createdAt: formatWitaDateTime()
                     });
                     if (saveToStorage(STORAGE_KEYS.LIBRARY, libraryItems)) {
                         closeModal('modal-library-form');
                         refreshAllViews();
-                        showToast('File lokal disimpan ke Pustaka Digital!', 'success');
+                        showToast(`File lokal disimpan ke folder "${normalizeLibraryCategory(category)}"!`, 'success');
                     }
                 };
                 reader.readAsDataURL(file);
