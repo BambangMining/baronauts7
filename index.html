@@ -234,7 +234,7 @@
                         </label>
                         <div class="relative">
                             <i data-lucide="id-card" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="login-nim" required autocomplete="username" placeholder="Contoh: H5N1H1HU"
+                            <input type="text" id="login-nim" required autocomplete="username" placeholder="Contoh: H5C02610001"
                                 class="w-full pl-10 pr-4 py-2.5 text-sm font-mono rounded-xl border border-slate-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition">
                         </div>
                     </div>
@@ -245,7 +245,7 @@
                         </label>
                         <div class="relative">
                             <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="login-name" required autocomplete="name" placeholder="Contoh: dr. Bambang Sukoco"
+                            <input type="text" id="login-name" required autocomplete="name" placeholder="Contoh: dr. Dev Azhari Sandini"
                                 class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition">
                         </div>
                     </div>
@@ -1221,7 +1221,134 @@ function doGet(e) {
         outMime = "application/pdf";
         if (!/\\.pdf$/i.test(outName)) outName = outName + ".pdf";
       } else {
-// ... existing code ... -->
+        if (file.getSize() > MAX_INLINE_BYTES) {
+          return jsonResponse_({ ok: false, tooLarge: true, error: "Ukuran file melebihi batas 25 MB untuk muat langsung di halaman." });
+        }
+        blob = file.getBlob();
+        outMime = blob.getContentType() || origMime;
+      }
+
+      const bytes = blob.getBytes();
+      if (bytes.length > MAX_INLINE_BYTES) {
+        return jsonResponse_({ ok: false, tooLarge: true, error: "Ukuran file melebihi batas 25 MB." });
+      }
+
+      return jsonResponse_({
+        ok: true,
+        id: file.getId(),
+        fileName: outName,
+        mimeType: outMime,
+        fileSize: formatBytes_(bytes.length),
+        base64Data: Utilities.base64Encode(bytes)
+      });
+    }
+
+    return jsonResponse_({ ok: false, error: "Action tidak dikenal: " + action });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    const data = JSON.parse(raw);
+    const action = data.action || "upload";
+    const folder = getOrCreateFolder_();
+
+    if (action === "upload") {
+      if (!data.base64Data || !data.fileName) return jsonResponse_({ ok: false, error: "Data file tidak lengkap." });
+      const bytes = Utilities.base64Decode(data.base64Data);
+      const blob = Utilities.newBlob(bytes, data.mimeType || "application/octet-stream", data.fileName);
+      const file = folder.createFile(blob);
+      // File dibiarkan PRIVAT agar orang lain tidak bisa membukanya lewat halaman Google Drive
+      file.setDescription(JSON.stringify({
+        title: data.title || data.fileName,
+        category: data.category || "Lain-lain",
+        tags: data.tags || "",
+        favorite: false,
+        uploadedBy: data.uploadedBy || ""
+      }));
+      return jsonResponse_({ ok: true, folderUrl: folder.getUrl(), item: parseMeta_(file) });
+    }
+
+    if (action === "toggleFavorite") {
+      const file = DriveApp.getFileById(data.driveId);
+      if (!isFileInFolder_(file, folder.getId())) return jsonResponse_({ ok: false, error: "Akses ditolak." });
+      const cur = parseMeta_(file);
+      file.setDescription(JSON.stringify({
+        title: cur.title, category: cur.category, tags: cur.tags,
+        favorite: Boolean(data.favorite), uploadedBy: cur.uploadedBy
+      }));
+      return jsonResponse_({ ok: true, item: parseMeta_(file) });
+    }
+
+    if (action === "delete") {
+      const file = DriveApp.getFileById(data.driveId);
+      if (!isFileInFolder_(file, folder.getId())) return jsonResponse_({ ok: false, error: "Akses ditolak." });
+      file.setTrashed(true);
+      return jsonResponse_({ ok: true });
+    }
+
+    return jsonResponse_({ ok: false, error: "Action tidak dikenal." });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}`;
+
+        // ==================== DEFAULT GENERATORS ====================
+        const DEFAULT_GENERATORS = [
+            {
+                id: 'gen-soap-klinis',
+                title: 'Generator SOAP Note Klinis',
+                category: 'Klinis / Stase',
+                desc: 'Susun catatan perkembangan pasien (Subjective, Objective, Assessment, Plan) secara cepat dan terstruktur.',
+                type: 'template',
+                content: `CATATAN PERKEMBANGAN PASIEN (SOAP)
+Tanggal/Jam : {{Tanggal & Jam}}
+Pasien      : {{Nama / Inisial Pasien}} ({{Usia / JK}})
+Ruangan     : {{Ruangan / Poli}}
+
+[S - SUBJECTIVE]
+Keluhan Utama : {{Keluhan Utama}}
+Riwayat       : {{Riwayat Singkat}}
+
+[O - OBJECTIVE]
+KU / Kesadaran: {{KU & GCS}}
+TD / N / R / S: {{Tanda Vital}}
+Pemeriksaan   : {{Temuan Pemeriksaan Fisik & Penunjang}}
+
+[A - ASSESSMENT]
+Diagnosis     : {{Diagnosis Kerja}}
+
+[P - PLAN]
+Terapi        : {{Terapi & Dosis}}
+Monitoring    : {{Rencana Monitoring & Edukasi}}`
+            },
+            {
+                id: 'gen-pico-via',
+                title: 'Critical Appraisal PICO-VIA',
+                category: 'Akademik / Jurnal',
+                desc: 'Kerangka cepat telaah kritis jurnal klinis berbasis PICO dan penilaian Validity, Importance, Applicability.',
+                type: 'template',
+                content: `CRITICAL APPRAISAL JURNAL (PICO - VIA)
+Judul Artikel : {{Judul Jurnal}}
+Penulis/Tahun : {{Penulis & Tahun}}
+
+1. ANALISIS PICO
+- Population   : {{Populasi Pasien}}
+- Intervention : {{Intervensi / Paparan}}
+- Comparison   : {{Pembanding / Kontrol}}
+- Outcome      : {{Luaran Utama}}
+
+2. PENILAIAN VIA
+- Validity     : {{Desain, Randomisasi, Blinding, Follow-up}}
+- Importance   : {{RR, ARR, NNT, CI 95%, p-value}}
+- Applicability: {{Kesesuaian dengan Pasien & Fasilitas Lokal}}
+
+3. KESIMPULAN KLINIS
+{{Kesimpulan Singkat}}`
+            },
             {
                 id: 'gen-map-egfr',
                 title: 'Kalkulator Klinis MAP & eGFR (Custom JS)',
